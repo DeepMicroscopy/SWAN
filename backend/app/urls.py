@@ -8,6 +8,7 @@ from app.views.groups import GroupViewSet
 from app.views.share import ShareViewSet
 from app.views.study import StudyViewSet
 from app.views.ui import UiViewSet
+from app.views.users import UserViewSet
 
 router = routers.DefaultRouter()
 
@@ -19,5 +20,7 @@ router.register(r"share", ShareViewSet, basename="share")
 router.register(r"export", ExportViewSet, basename="export")
 router.register(r"uis", UiViewSet, basename="ui")
 router.register(r"groups", GroupViewSet, basename="group")
+
+router.register(r"users", UserViewSet, basename="user")
 
 urlpatterns = router.urls

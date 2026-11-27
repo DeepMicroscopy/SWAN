@@ -16,6 +16,12 @@ interface that allows pathologists and researchers to efficiently label image pa
 - **Postpone option** — One swipe direction can be configured to defer decisions for later review.
 - **Responsive design** — The UI adapts to desktop, tablet, and mobile devices.
 - **Admin dashboard** — Manage studies, upload image sets, and configure UI behavior directly in the Django admin.
+- **Admin pages in the app** (staff only, in the side menu) — study progress, a dataset browser (thumbnails, filter by
+  with/without solution), a visual UI designer with live preview, and a user manager (create, groups, deactivate).
+- **Grid view (desktop)** — A Finder-like, endlessly scrolling grid of patches (`/#/grid/<study-id>`, button in the
+  study list). Pick a class (keys `1`–`4`), then click or drag over patches; `Shift` selects ranges, `0` switches to
+  selection mode (`Enter` applies the class to the selection). The patch size is adjustable. Answers are the same as in
+  swipe mode (a class is a swipe direction of the study's UI).
 - **Anonymous participation** — Users can join via QR code without registration; sessions are tracked using unique
   session IDs.
 - **Lightweight deployment** — No Docker or PostgreSQL required; compatible with SQLite for simple hosting.

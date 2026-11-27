@@ -120,6 +120,42 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/classify/{id}/all/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description The latest answer for every image the requester has classified in this study (for the grid view). */
+    get: operations['v1_classify_all_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/classify/bulk/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Classify many images at once. Like `create`, answers are appended; the newest one wins.
+         *
+         *     All items are validated first, nothing is stored if one index is out of range. */
+    post: operations['v1_classify_bulk_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/datasets/': {
     parameters: {
       query?: never;
@@ -161,6 +197,40 @@ export interface paths {
     };
     /** @description The file at the index of the dataset */
     get: operations['v1_datasets_retrieve_entry'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/datasets/{id}/files/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description A page of the dataset's files, each with the solution (if any study on this dataset has one). */
+    get: operations['v1_datasets_files_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/datasets/summary/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description All datasets without their file lists, with how many studies (and solutions) they have. */
+    get: operations['v1_datasets_summary_list'];
     put?: never;
     post?: never;
     delete?: never;
@@ -406,10 +476,16 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** @description The swipe interface (labels per direction) that studies are shown with. */
+    /** @description The swipe interface (labels per direction) that studies are shown with.
+         *
+         *     A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+         *     answers are resolved at export time. */
     get: operations['v1_uis_list'];
     put?: never;
-    /** @description The swipe interface (labels per direction) that studies are shown with. */
+    /** @description The swipe interface (labels per direction) that studies are shown with.
+         *
+         *     A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+         *     answers are resolved at export time. */
     post: operations['v1_uis_create'];
     delete?: never;
     options?: never;
@@ -424,8 +500,92 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** @description The swipe interface (labels per direction) that studies are shown with. */
+    /** @description The swipe interface (labels per direction) that studies are shown with.
+         *
+         *     A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+         *     answers are resolved at export time. */
     get: operations['v1_uis_retrieve'];
+    /** @description The swipe interface (labels per direction) that studies are shown with.
+         *
+         *     A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+         *     answers are resolved at export time. */
+    put: operations['v1_uis_update'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description The swipe interface (labels per direction) that studies are shown with.
+         *
+         *     A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+         *     answers are resolved at export time. */
+    patch: operations['v1_uis_partial_update'];
+    trace?: never;
+  };
+  '/v1/users/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
+    get: operations['v1_users_list'];
+    put?: never;
+    /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
+    post: operations['v1_users_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/users/{id}/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
+    get: operations['v1_users_retrieve'];
+    /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
+    put: operations['v1_users_update'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
+    patch: operations['v1_users_partial_update'];
+    trace?: never;
+  };
+  '/v1/users/{id}/results/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Every study this user has answered (or that is open to their groups) with progress and answer distribution.
+         *
+         *     Only the latest answer per image counts, as in the export. */
+    get: operations['v1_users_results_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/users/{id}/results/{study}/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description The user's individual (latest) answers in a study, in the order they saw the images. */
+    get: operations['v1_users_results_answers_list'];
     put?: never;
     post?: never;
     delete?: never;
@@ -445,6 +605,15 @@ export interface components {
     };
     /** @enum {unknown} */
     BlankEnum: '';
+    BulkInput: {
+      /** Format: uuid */
+      study: string;
+      items: components['schemas']['BulkItem'][];
+    };
+    BulkItem: {
+      index: number;
+      choice: components['schemas']['ChoiceEnum'];
+    };
     /**
          * @description * `up` - up
          *     * `down` - down
@@ -466,6 +635,15 @@ export interface components {
       index: number;
       readonly education: components['schemas']['Education'] | null;
     };
+    CurrentChoice: {
+      index: number;
+      choice: string;
+    };
+    CurrentChoices: {
+      /** Format: uuid */
+      study: string;
+      choices: components['schemas']['CurrentChoice'][];
+    };
     Dataset: {
       /** Format: uuid */
       readonly id: string;
@@ -480,6 +658,34 @@ export interface components {
       readonly file_count: number | null;
       /** @description A list of all files in the dataset. Calculated automatically. */
       readonly file_list: unknown;
+    };
+    DatasetFile: {
+      /** @description Position in the dataset (usable with the entry endpoint). */
+      index: number;
+      name: string;
+      has_solution: boolean;
+      solution_text: string | null;
+      solution_choice: string | null;
+      /** @description Titles of studies whose solution covers this file. */
+      studies: string[];
+    };
+    DatasetFilePage: {
+      /** @description Number of files matching the filter. */
+      total: number;
+      offset: number;
+      limit: number;
+      files: components['schemas']['DatasetFile'][];
+    };
+    DatasetSummary: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      file_count: number | null;
+      /** Format: date-time */
+      created_at: string;
+      study_count: number;
+      /** @description Studies on this dataset that have a solution. */
+      solution_count: number;
     };
     Detail: {
       detail: string;
@@ -521,6 +727,61 @@ export interface components {
     };
     /** @enum {unknown} */
     NullEnum: null;
+    PatchedUiAdmin: {
+      /** Format: uuid */
+      readonly id?: string;
+      /** @description Only used for display purposes in the study creation. */
+      title?: string;
+      labels?: components['schemas']['UiAdminLabel'];
+      /** @description (optional) The direction to mark images for another round of classification.
+             *
+             *     * `left` - left
+             *     * `right` - right
+             *     * `up` - up
+             *     * `down` - down */
+      postpone?: (components['schemas']['PostponeEnum'] | components['schemas']['BlankEnum'] | components['schemas']['NullEnum']) | null;
+      /** @description Use 'pixelated' image-rendering. */
+      pixelated?: boolean;
+      /**
+             * Format: int64
+             * @description The default scale of images in the study. Values in percent.
+             */
+      default_scale?: number;
+      /** @default 0 */
+      readonly study_count: number;
+    };
+    PatchedUserAdmin: {
+      /** Format: uuid */
+      readonly id?: string;
+      /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+      username?: string;
+      /**
+             * Email address
+             * Format: email
+             */
+      email?: string;
+      password?: string;
+      /**
+             * Active
+             * @description Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
+             */
+      is_active?: boolean;
+      /**
+             * Staff status
+             * @description Designates whether the user can log into this admin site.
+             */
+      is_staff?: boolean;
+      groups?: number[];
+      readonly group_names?: string[];
+      /** Format: date-time */
+      readonly last_login?: string | null;
+      /** Format: date-time */
+      readonly date_joined?: string;
+      /** @default 0 */
+      readonly classified: number;
+      /** Format: date-time */
+      readonly last_activity?: string | null;
+    };
     /**
          * @description * `left` - left
          *     * `right` - right
@@ -688,7 +949,30 @@ export interface components {
       readonly id: string;
       /** @description Only used for display purposes in the study creation. */
       title: string;
-      labels: components['schemas']['UiLabel'];
+      labels: components['schemas']['UiAdminLabel'];
+      /** @description (optional) The direction to mark images for another round of classification.
+             *
+             *     * `left` - left
+             *     * `right` - right
+             *     * `up` - up
+             *     * `down` - down */
+      postpone?: (components['schemas']['PostponeEnum'] | components['schemas']['BlankEnum'] | components['schemas']['NullEnum']) | null;
+      /** @description Use 'pixelated' image-rendering. */
+      pixelated?: boolean;
+      /**
+             * Format: int64
+             * @description The default scale of images in the study. Values in percent.
+             */
+      default_scale?: number;
+      /** @default 0 */
+      readonly study_count: number;
+    };
+    /** @description A direction that is left out (or null) is disabled. */
+    UiAdminLabel: {
+      left?: components['schemas']['UiDirection'] | null;
+      right?: components['schemas']['UiDirection'] | null;
+      up?: components['schemas']['UiDirection'] | null;
+      down?: components['schemas']['UiDirection'] | null;
     };
     UiDirection: {
       text: string | null;
@@ -700,6 +984,85 @@ export interface components {
       right: components['schemas']['UiDirection'] | null;
       up: components['schemas']['UiDirection'] | null;
       down: components['schemas']['UiDirection'] | null;
+    };
+    UserAdmin: {
+      /** Format: uuid */
+      readonly id: string;
+      /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+      username: string;
+      /**
+             * Email address
+             * Format: email
+             */
+      email?: string;
+      password?: string;
+      /**
+             * Active
+             * @description Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
+             */
+      is_active?: boolean;
+      /**
+             * Staff status
+             * @description Designates whether the user can log into this admin site.
+             */
+      is_staff?: boolean;
+      groups?: number[];
+      readonly group_names: string[];
+      /** Format: date-time */
+      readonly last_login: string | null;
+      /** Format: date-time */
+      readonly date_joined: string;
+      /** @default 0 */
+      readonly classified: number;
+      /** Format: date-time */
+      readonly last_activity: string | null;
+    };
+    UserAnswer: {
+      /** @description Position in this user's shuffled order of the study. */
+      index: number;
+      file: string;
+      /** @description Index in the dataset (for the dataset entry endpoint). */
+      dataset_index: number | null;
+      choice: string;
+      label: string | null;
+      /** Format: date-time */
+      date: string;
+    };
+    UserAnswerCount: {
+      choice: string;
+      label: string | null;
+      count: number;
+    };
+    UserAnswerPage: {
+      /** Format: uuid */
+      study: string;
+      /** Format: uuid */
+      dataset: string;
+      total: number;
+      offset: number;
+      limit: number;
+      answers: components['schemas']['UserAnswer'][];
+    };
+    UserResults: {
+      /** Format: uuid */
+      user: string;
+      username: string;
+      studies: components['schemas']['UserStudyResult'][];
+    };
+    UserStudyResult: {
+      /** Format: uuid */
+      study: string;
+      title: string;
+      /** Format: uuid */
+      dataset: string;
+      file_count: number;
+      classified: number;
+      complete: boolean;
+      /** Format: date-time */
+      first_activity: string | null;
+      /** Format: date-time */
+      last_activity: string | null;
+      answers: components['schemas']['UserAnswerCount'][];
     };
   };
   responses: never;
@@ -906,6 +1269,53 @@ export interface operations {
       };
     };
   };
+  v1_classify_all_retrieve: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this study. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurrentChoices'];
+        };
+      };
+    };
+  };
+  v1_classify_bulk_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BulkInput'];
+        'application/x-www-form-urlencoded': components['schemas']['BulkInput'];
+        'multipart/form-data': components['schemas']['BulkInput'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurrentChoices'];
+        };
+      };
+    };
+  };
   v1_datasets_list: {
     parameters: {
       query?: never;
@@ -991,6 +1401,58 @@ export interface operations {
         };
         content: {
           'application/octet-stream': string;
+        };
+      };
+    };
+  };
+  v1_datasets_files_retrieve: {
+    parameters: {
+      query?: {
+        /** @description Page size, at most 500. Default 100. */
+        limit?: number;
+        /** @description First file of the page. Default 0. */
+        offset?: number;
+        /** @description Substring of the file name. */
+        q?: string;
+        /** @description Only files with / without a solution. Default all. */
+        solutions?: 'all' | 'with' | 'without';
+        /** @description Only look at the solution of this study. */
+        study?: string;
+      };
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this dataset. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DatasetFilePage'];
+        };
+      };
+    };
+  };
+  v1_datasets_summary_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DatasetSummary'][];
         };
       };
     };
@@ -1383,6 +1845,236 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UiAdmin'];
+        };
+      };
+    };
+  };
+  v1_uis_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this ui. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UiAdmin'];
+        'application/x-www-form-urlencoded': components['schemas']['UiAdmin'];
+        'multipart/form-data': components['schemas']['UiAdmin'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UiAdmin'];
+        };
+      };
+    };
+  };
+  v1_uis_partial_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this ui. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['PatchedUiAdmin'];
+        'application/x-www-form-urlencoded': components['schemas']['PatchedUiAdmin'];
+        'multipart/form-data': components['schemas']['PatchedUiAdmin'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UiAdmin'];
+        };
+      };
+    };
+  };
+  v1_users_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAdmin'][];
+        };
+      };
+    };
+  };
+  v1_users_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserAdmin'];
+        'application/x-www-form-urlencoded': components['schemas']['UserAdmin'];
+        'multipart/form-data': components['schemas']['UserAdmin'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAdmin'];
+        };
+      };
+    };
+  };
+  v1_users_retrieve: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this user. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAdmin'];
+        };
+      };
+    };
+  };
+  v1_users_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this user. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserAdmin'];
+        'application/x-www-form-urlencoded': components['schemas']['UserAdmin'];
+        'multipart/form-data': components['schemas']['UserAdmin'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAdmin'];
+        };
+      };
+    };
+  };
+  v1_users_partial_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this user. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['PatchedUserAdmin'];
+        'application/x-www-form-urlencoded': components['schemas']['PatchedUserAdmin'];
+        'multipart/form-data': components['schemas']['PatchedUserAdmin'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAdmin'];
+        };
+      };
+    };
+  };
+  v1_users_results_retrieve: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this user. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserResults'];
+        };
+      };
+    };
+  };
+  v1_users_results_answers_list: {
+    parameters: {
+      query?: {
+        /** @description Only this answer. */
+        choice?: 'down' | 'left' | 'right' | 'up';
+        /** @description Page size, at most 500. Default 100. */
+        limit?: number;
+        /** @description First answer of the page. Default 0. */
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this user. */
+        id: string;
+        study: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserAnswerPage'];
         };
       };
     };

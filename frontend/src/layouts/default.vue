@@ -16,9 +16,27 @@
         Home
       </v-list-item>
 
-      <v-list-item v-if="staff" prepend-icon="mdi-clipboard-pulse" to="/admin/studies">
-        Study overview
-      </v-list-item>
+      <template v-if="staff">
+        <v-list-subheader>Administration</v-list-subheader>
+
+        <v-list-item prepend-icon="mdi-clipboard-pulse" to="/admin/studies">
+          Studies
+        </v-list-item>
+
+        <v-list-item prepend-icon="mdi-image-multiple" to="/admin/datasets">
+          Datasets
+        </v-list-item>
+
+        <v-list-item prepend-icon="mdi-gesture-swipe" to="/admin/uis">
+          UI designer
+        </v-list-item>
+
+        <v-list-item prepend-icon="mdi-account-multiple" to="/admin/users">
+          Users
+        </v-list-item>
+
+        <v-divider class="my-1" />
+      </template>
 
       <v-list-item disabled prepend-icon="mdi-account" to="/profile">
         Profile

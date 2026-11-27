@@ -1,0 +1,201 @@
+import shutil
+import tempfile
+from datetime import timedelta
+
+from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from app.models import ClassificationUser, Solution, Study, User
+from app.tests.test_manage import client_for, make_zip
+
+MEDIA = tempfile.mkdtemp()
+
+LABELS = {
+    "left": {"text": "No", "icon": None, "color": None},
+    "right": {"text": "Yes", "icon": None, "color": None},
+    "up": None, "down": None,
+}
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class AdminUi(TestCase):
+    """Backing endpoints of the admin pages (UI designer, dataset overview, user manager) and of the grid view."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.admin = User.objects.create_user(username="manager", password="x", is_staff=True, is_superuser=True)
+        self.reviewer = User.objects.create_user(username="reviewer", password="x")
+        self.api = client_for(self.admin)
+        self.rapi = client_for(self.reviewer)
+
+    def make_study(self, files=("a.png", "b.png", "c.png"), solution=None):
+        dataset = self.api.post("/v1/datasets/", {
+            "title": "crops", "archive": SimpleUploadedFile("crops.zip", make_zip(files)),
+        }, format="multipart").json()
+        ui = self.api.post("/v1/uis/", {"title": "mf", "labels": LABELS}, format="json").json()
+        now = timezone.now()
+        study = self.api.post("/v1/studies/", {
+            "title": "batch", "pub_date": now.isoformat(), "end_date": (now + timedelta(days=1)).isoformat(),
+            "anonymous": False, "dataset": dataset["id"], "ui": ui["id"],
+        }, format="json").json()
+        if solution:
+            Solution.objects.create(study_id=study["id"], archive="x.zip", config=solution)
+        return dataset, ui, study
+
+    # --- UI designer
+    def test_ui_can_be_edited(self):
+        ui = self.api.post("/v1/uis/", {"title": "a", "labels": LABELS}, format="json").json()
+        r = self.api.patch(f"/v1/uis/{ui['id']}/", {
+            "pixelated": False, "default_scale": 250, "postpone": "up",
+            "labels": {**LABELS, "up": {"text": "Later", "icon": "mdi-clock", "color": "orange"}},
+        }, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        body = self.api.get(f"/v1/uis/{ui['id']}/").json()
+        self.assertEqual((body["pixelated"], body["default_scale"], body["postpone"]), (False, 250, "up"))
+        self.assertEqual(body["labels"]["up"]["text"], "Later")
+
+    def test_ui_validation(self):
+        ui = self.api.post("/v1/uis/", {"title": "a", "labels": LABELS}, format="json").json()
+        url = f"/v1/uis/{ui['id']}/"
+        self.assertEqual(self.api.patch(url, {"postpone": "down"}, format="json").status_code, 400)  # no label there
+        empty = {"left": None, "right": None, "up": None, "down": None}
+        self.assertEqual(self.api.patch(url, {"labels": empty}, format="json").status_code, 400)
+        self.assertEqual(self.api.patch(url, {"default_scale": 5}, format="json").status_code, 400)
+        self.assertEqual(self.rapi.patch(url, {"title": "x"}, format="json").status_code, 403)
+
+    def test_ui_counts_studies(self):
+        _, ui, _ = self.make_study()
+        self.assertEqual(self.api.get(f"/v1/uis/{ui['id']}/").json()["study_count"], 1)
+
+    # --- dataset overview
+    def test_dataset_summary_and_files(self):
+        dataset, _, _ = self.make_study(solution={"a.png": {"text": "mitosis", "choice": "right"}})
+        summary = self.api.get("/v1/datasets/summary/").json()
+        self.assertEqual((summary[0]["study_count"], summary[0]["solution_count"], summary[0]["file_count"]), (1, 1, 3))
+        self.assertNotIn("file_list", summary[0])
+
+        url = f"/v1/datasets/{dataset['id']}/files/"
+        everything = self.api.get(url).json()
+        self.assertEqual(everything["total"], 3)
+        self.assertEqual(everything["files"][0]["solution_text"], "mitosis")
+        self.assertEqual(everything["files"][0]["studies"], ["batch"])
+
+        with_solution = self.api.get(url, {"solutions": "with"}).json()
+        self.assertEqual([f["name"] for f in with_solution["files"]], ["a.png"])
+        without = self.api.get(url, {"solutions": "without", "limit": 1, "offset": 1}).json()
+        self.assertEqual((without["total"], [f["name"] for f in without["files"]]), (2, ["c.png"]))
+        self.assertEqual(self.api.get(url, {"q": "B."}).json()["total"], 1)
+        self.assertEqual(self.api.get(url, {"solutions": "bogus"}).status_code, 400)
+        self.assertEqual(self.api.get(url, {"limit": "x"}).status_code, 400)
+        self.assertEqual(self.rapi.get(url).status_code, 403)
+
+    # --- user manager
+    def test_user_manager(self):
+        group = Group.objects.create(name="experts")
+        r = self.api.post("/v1/users/", {"username": "new", "password": "secret1", "groups": [group.id]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["group_names"], ["experts"])
+        self.assertNotIn("password", r.json())
+        self.assertTrue(User.objects.get(username="new").check_password("secret1"))
+
+        uid = r.json()["id"]
+        r = self.api.patch(f"/v1/users/{uid}/", {"is_active": False, "password": "another1", "groups": []}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        user = User.objects.get(pk=uid)
+        self.assertFalse(user.is_active)
+        self.assertTrue(user.check_password("another1"))
+        self.assertEqual(user.groups.count(), 0)
+
+        self.assertEqual(self.rapi.get("/v1/users/").status_code, 403)
+        self.assertEqual(APIClient().get("/v1/users/").status_code, 403)
+
+    def test_user_manager_protects_self_and_duplicates(self):
+        r = self.api.patch(f"/v1/users/{self.admin.id}/", {"is_staff": False}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.api.post("/v1/users/", {"username": "reviewer"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_user_activity(self):
+        _, _, study = self.make_study()
+        ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=study["id"],
+                                          file="a.png", choice="left", index=0)
+        rows = {u["username"]: u for u in self.api.get("/v1/users/").json()}
+        self.assertEqual(rows["reviewer"]["classified"], 1)
+        self.assertEqual(rows["manager"]["classified"], 0)
+
+    # --- grid
+    def test_grid_bulk_and_current(self):
+        _, _, study = self.make_study()
+        sid = study["id"]
+        r = self.rapi.post("/v1/classify/bulk/", {"study": sid, "items": [
+            {"index": 0, "choice": "left"}, {"index": 2, "choice": "right"}, {"index": 0, "choice": "right"},
+        ]}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(ClassificationUser.objects.filter(study_id=sid).count(), 2)  # duplicate index collapsed
+
+        self.rapi.post("/v1/classify/bulk/", {"study": sid, "items": [{"index": 2, "choice": "left"}]}, format="json")
+        current = self.rapi.get(f"/v1/classify/{sid}/all/").json()["choices"]
+        self.assertEqual(current, [{"index": 0, "choice": "right"}, {"index": 2, "choice": "left"}])
+        # other users do not see them
+        self.assertEqual(self.api.get(f"/v1/classify/{sid}/all/").json()["choices"], [])
+
+    def test_grid_bulk_rejects_bad_input_atomically(self):
+        _, _, study = self.make_study()
+        sid = study["id"]
+        r = self.rapi.post("/v1/classify/bulk/", {"study": sid, "items": [
+            {"index": 0, "choice": "left"}, {"index": 3, "choice": "left"},
+        ]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(ClassificationUser.objects.count(), 0)
+        for bad in ([], [{"index": 0, "choice": "sideways"}]):
+            r = self.rapi.post("/v1/classify/bulk/", {"study": sid, "items": bad}, format="json")
+            self.assertEqual(r.status_code, 400)
+
+    # --- per-user results
+    def test_user_results(self):
+        group = Group.objects.create(name="experts")
+        self.reviewer.groups.add(group)
+        _, _, study = self.make_study()
+        sid = study["id"]
+        Study.objects.filter(pk=sid).update(group=group)
+        for index, name, choice in [(0, "b.png", "left"), (0, "b.png", "right"), (1, "a.png", "left")]:
+            ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=sid,
+                                              file=name, choice=choice, index=index)
+
+        r = self.api.get(f"/v1/users/{self.reviewer.id}/results/")
+        self.assertEqual(r.status_code, 200, r.content)
+        s = r.json()["studies"][0]
+        self.assertEqual((s["classified"], s["file_count"], s["complete"]), (2, 3, False))
+        # the superseded first answer for index 0 does not count
+        self.assertEqual({a["choice"]: a["count"] for a in s["answers"]}, {"right": 1, "left": 1})
+        self.assertEqual(s["answers"][0]["label"] in ("No", "Yes"), True)
+
+        # a group member who has not started is listed with zero progress, a non-member sees nothing
+        self.assertEqual(self.api.get(f"/v1/users/{self.admin.id}/results/").json()["studies"], [])
+        other = User.objects.create_user(username="other")
+        other.groups.add(group)
+        self.assertEqual(self.api.get(f"/v1/users/{other.id}/results/").json()["studies"][0]["classified"], 0)
+
+    def test_user_answers(self):
+        _, _, study = self.make_study()
+        sid = study["id"]
+        for index, name, choice in [(0, "b.png", "left"), (1, "a.png", "right"), (2, "c.png", "right")]:
+            ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=sid,
+                                              file=name, choice=choice, index=index)
+        url = f"/v1/users/{self.reviewer.id}/results/{sid}"
+        page = self.api.get(url + "/").json()
+        self.assertEqual(page["total"], 3)
+        self.assertEqual([(a["file"], a["dataset_index"]) for a in page["answers"]], [("b.png", 1), ("a.png", 0), ("c.png", 2)])
+        only = self.api.get(url + "/", {"choice": "right", "limit": 1, "offset": 1}).json()
+        self.assertEqual((only["total"], [a["file"] for a in only["answers"]]), (2, ["c.png"]))
+        self.assertEqual(only["answers"][0]["label"], "Yes")
+        self.assertEqual(self.api.get(url + "/", {"choice": "x"}).status_code, 400)
+        self.assertEqual(self.rapi.get(url + "/").status_code, 403)
+        self.assertEqual(self.rapi.get(f"/v1/users/{self.reviewer.id}/results/").status_code, 403)

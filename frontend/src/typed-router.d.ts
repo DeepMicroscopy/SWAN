@@ -19,8 +19,14 @@ declare module 'vue-router/auto-routes' {
    */
   export interface RouteNamedMap {
     '/': RouteRecordInfo<'/', '/', Record<never, never>, Record<never, never>>,
+    '/admin/datasets/': RouteRecordInfo<'/admin/datasets/', '/admin/datasets', Record<never, never>, Record<never, never>>,
+    '/admin/datasets/[id]': RouteRecordInfo<'/admin/datasets/[id]', '/admin/datasets/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     '/admin/studies/': RouteRecordInfo<'/admin/studies/', '/admin/studies', Record<never, never>, Record<never, never>>,
     '/admin/studies/[id]': RouteRecordInfo<'/admin/studies/[id]', '/admin/studies/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
+    '/admin/uis/': RouteRecordInfo<'/admin/uis/', '/admin/uis', Record<never, never>, Record<never, never>>,
+    '/admin/users/': RouteRecordInfo<'/admin/users/', '/admin/users', Record<never, never>, Record<never, never>>,
+    '/admin/users/[id]': RouteRecordInfo<'/admin/users/[id]', '/admin/users/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
+    '/grid.[id]': RouteRecordInfo<'/grid.[id]', '/grid/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     '/login': RouteRecordInfo<'/login', '/login', Record<never, never>, Record<never, never>>,
     '/overview': RouteRecordInfo<'/overview', '/overview', Record<never, never>, Record<never, never>>,
     '/profile': RouteRecordInfo<'/profile', '/profile', Record<never, never>, Record<never, never>>,
