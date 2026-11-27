@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from app.models import ClassificationUser, Solution, Study, User
+from app.models import ClassificationUser, Solution, User
 from app.tests.test_manage import client_for, make_zip
 
 MEDIA = tempfile.mkdtemp()
@@ -158,44 +158,41 @@ class AdminUi(TestCase):
             r = self.rapi.post("/v1/classify/bulk/", {"study": sid, "items": bad}, format="json")
             self.assertEqual(r.status_code, 400)
 
-    # --- per-user results
-    def test_user_results(self):
-        group = Group.objects.create(name="experts")
-        self.reviewer.groups.add(group)
+    # --- study results (admin)
+    def test_study_progress_has_answers_per_reviewer(self):
         _, _, study = self.make_study()
         sid = study["id"]
-        Study.objects.filter(pk=sid).update(group=group)
         for index, name, choice in [(0, "b.png", "left"), (0, "b.png", "right"), (1, "a.png", "left")]:
             ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=sid,
                                               file=name, choice=choice, index=index)
-
-        r = self.api.get(f"/v1/users/{self.reviewer.id}/results/")
-        self.assertEqual(r.status_code, 200, r.content)
-        s = r.json()["studies"][0]
-        self.assertEqual((s["classified"], s["file_count"], s["complete"]), (2, 3, False))
+        progress = self.api.get(f"/v1/studies/{sid}/progress/").json()
+        reviewer = next(r for r in progress["reviewers"] if r["username"] == "reviewer")
         # the superseded first answer for index 0 does not count
-        self.assertEqual({a["choice"]: a["count"] for a in s["answers"]}, {"right": 1, "left": 1})
-        self.assertEqual(s["answers"][0]["label"] in ("No", "Yes"), True)
+        self.assertEqual({a["choice"]: a["count"] for a in reviewer["answers"]}, {"left": 1, "right": 1})
+        self.assertEqual(reviewer["classified"], 2)
 
-        # a group member who has not started is listed with zero progress, a non-member sees nothing
-        self.assertEqual(self.api.get(f"/v1/users/{self.admin.id}/results/").json()["studies"], [])
-        other = User.objects.create_user(username="other")
-        other.groups.add(group)
-        self.assertEqual(self.api.get(f"/v1/users/{other.id}/results/").json()["studies"][0]["classified"], 0)
-
-    def test_user_answers(self):
+    def test_study_answers(self):
         _, _, study = self.make_study()
         sid = study["id"]
-        for index, name, choice in [(0, "b.png", "left"), (1, "a.png", "right"), (2, "c.png", "right")]:
-            ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=sid,
+        other = User.objects.create_user(username="annotator")
+        for user, index, name, choice in [(self.reviewer, 0, "b.png", "left"), (self.reviewer, 1, "a.png", "right"),
+                                          (other, 1, "a.png", "left"), (other, 2, "c.png", "right")]:
+            ClassificationUser.objects.create(date=timezone.now(), user=user, study_id=sid,
                                               file=name, choice=choice, index=index)
-        url = f"/v1/users/{self.reviewer.id}/results/{sid}"
-        page = self.api.get(url + "/").json()
-        self.assertEqual(page["total"], 3)
-        self.assertEqual([(a["file"], a["dataset_index"]) for a in page["answers"]], [("b.png", 1), ("a.png", 0), ("c.png", 2)])
-        only = self.api.get(url + "/", {"choice": "right", "limit": 1, "offset": 1}).json()
-        self.assertEqual((only["total"], [a["file"] for a in only["answers"]]), (2, ["c.png"]))
-        self.assertEqual(only["answers"][0]["label"], "Yes")
-        self.assertEqual(self.api.get(url + "/", {"choice": "x"}).status_code, 400)
-        self.assertEqual(self.rapi.get(url + "/").status_code, 403)
-        self.assertEqual(self.rapi.get(f"/v1/users/{self.reviewer.id}/results/").status_code, 403)
+        url = f"/v1/studies/{sid}/answers/"
+        page = self.api.get(url).json()
+        self.assertEqual(page["total"], 4)
+        # by image index, then by user name
+        self.assertEqual([(a["index"], a["username"]) for a in page["answers"]],
+                         [(0, "reviewer"), (1, "annotator"), (1, "reviewer"), (2, "annotator")])
+        self.assertEqual(page["answers"][0]["dataset_index"], 1)  # b.png
+
+        mine = self.api.get(url, {"user": str(other.id)}).json()
+        self.assertEqual([a["file"] for a in mine["answers"]], ["a.png", "c.png"])
+        only = self.api.get(url, {"choice": "right", "limit": 1, "offset": 1}).json()
+        self.assertEqual((only["total"], only["answers"][0]["label"]), (2, "Yes"))
+
+        self.assertEqual(self.api.get(url, {"choice": "x"}).status_code, 400)
+        self.assertEqual(self.api.get(url, {"user": "x"}).status_code, 400)
+        self.assertEqual(self.api.get(url, {"limit": "x"}).status_code, 400)
+        self.assertEqual(self.rapi.get(url).status_code, 403)

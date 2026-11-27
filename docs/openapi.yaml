@@ -817,6 +817,57 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /v1/studies/{id}/answers/:
+    get:
+      operationId: v1_studies_answers_retrieve
+      description: The individual answers of the study's reviewers (latest per image,
+        as in the export), by image index.
+      parameters:
+      - in: query
+        name: choice
+        schema:
+          type: string
+          enum:
+          - down
+          - left
+          - right
+          - up
+        description: Only this answer.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Page size, at most 500. Default 100.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: First answer of the page. Default 0.
+      - in: query
+        name: user
+        schema:
+          type: string
+          format: uuid
+        description: Only this reviewer's answers.
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyAnswerPage'
+          description: ''
   /v1/studies/{id}/close/:
     post:
       operationId: v1_studies_close_create
@@ -1212,84 +1263,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserAdmin'
-          description: ''
-  /v1/users/{id}/results/:
-    get:
-      operationId: v1_users_results_retrieve
-      description: |-
-        Every study this user has answered (or that is open to their groups) with progress and answer distribution.
-
-        Only the latest answer per image counts, as in the export.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this user.
-        required: true
-      tags:
-      - User
-      security:
-      - cookieAuth: []
-      - tokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResults'
-          description: ''
-  /v1/users/{id}/results/{study}/:
-    get:
-      operationId: v1_users_results_answers_list
-      description: The user's individual (latest) answers in a study, in the order
-        they saw the images.
-      parameters:
-      - in: query
-        name: choice
-        schema:
-          type: string
-          enum:
-          - down
-          - left
-          - right
-          - up
-        description: Only this answer.
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this user.
-        required: true
-      - in: query
-        name: limit
-        schema:
-          type: integer
-        description: Page size, at most 500. Default 100.
-      - in: query
-        name: offset
-        schema:
-          type: integer
-        description: First answer of the page. Default 0.
-      - in: path
-        name: study
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - User
-      security:
-      - cookieAuth: []
-      - tokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserAnswerPage'
           description: ''
 components:
   schemas:
@@ -1745,7 +1718,13 @@ components:
           type: string
           format: date-time
           nullable: true
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerCount'
+          description: How this reviewer's (latest) answers are distributed.
       required:
+      - answers
       - classified
       - complete
       - last_activity
@@ -1854,6 +1833,67 @@ components:
       - solution
       - title
       - ui
+    StudyAnswer:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        username:
+          type: string
+        index:
+          type: integer
+          description: Position in this reviewer's shuffled order of the study.
+        file:
+          type: string
+        dataset_index:
+          type: integer
+          nullable: true
+          description: Index in the dataset (for the dataset entry endpoint).
+        choice:
+          type: string
+        label:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date-time
+      required:
+      - choice
+      - dataset_index
+      - date
+      - file
+      - index
+      - label
+      - user
+      - username
+    StudyAnswerPage:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        dataset:
+          type: string
+          format: uuid
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudyAnswer'
+      required:
+      - answers
+      - dataset
+      - limit
+      - offset
+      - study
+      - total
     StudyCreate:
       type: object
       properties:
@@ -2197,128 +2237,6 @@ components:
       - last_activity
       - last_login
       - username
-    UserAnswer:
-      type: object
-      properties:
-        index:
-          type: integer
-          description: Position in this user's shuffled order of the study.
-        file:
-          type: string
-        dataset_index:
-          type: integer
-          nullable: true
-          description: Index in the dataset (for the dataset entry endpoint).
-        choice:
-          type: string
-        label:
-          type: string
-          nullable: true
-        date:
-          type: string
-          format: date-time
-      required:
-      - choice
-      - dataset_index
-      - date
-      - file
-      - index
-      - label
-    UserAnswerCount:
-      type: object
-      properties:
-        choice:
-          type: string
-        label:
-          type: string
-          nullable: true
-        count:
-          type: integer
-      required:
-      - choice
-      - count
-      - label
-    UserAnswerPage:
-      type: object
-      properties:
-        study:
-          type: string
-          format: uuid
-        dataset:
-          type: string
-          format: uuid
-        total:
-          type: integer
-        offset:
-          type: integer
-        limit:
-          type: integer
-        answers:
-          type: array
-          items:
-            $ref: '#/components/schemas/UserAnswer'
-      required:
-      - answers
-      - dataset
-      - limit
-      - offset
-      - study
-      - total
-    UserResults:
-      type: object
-      properties:
-        user:
-          type: string
-          format: uuid
-        username:
-          type: string
-        studies:
-          type: array
-          items:
-            $ref: '#/components/schemas/UserStudyResult'
-      required:
-      - studies
-      - user
-      - username
-    UserStudyResult:
-      type: object
-      properties:
-        study:
-          type: string
-          format: uuid
-        title:
-          type: string
-        dataset:
-          type: string
-          format: uuid
-        file_count:
-          type: integer
-        classified:
-          type: integer
-        complete:
-          type: boolean
-        first_activity:
-          type: string
-          format: date-time
-          nullable: true
-        last_activity:
-          type: string
-          format: date-time
-          nullable: true
-        answers:
-          type: array
-          items:
-            $ref: '#/components/schemas/UserAnswerCount'
-      required:
-      - answers
-      - classified
-      - complete
-      - dataset
-      - file_count
-      - first_activity
-      - last_activity
-      - study
-      - title
   securitySchemes:
     cookieAuth:
       type: apiKey

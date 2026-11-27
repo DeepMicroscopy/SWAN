@@ -19,6 +19,4 @@ export type UiAdmin = components['schemas']['UiAdmin'];
 export type UserAdmin = components['schemas']['UserAdmin'];
 export type Group = components['schemas']['Group'];
 export type CurrentChoices = components['schemas']['CurrentChoices'];
-export type UserResults = components['schemas']['UserResults'];
-export type UserStudyResult = components['schemas']['UserStudyResult'];
-export type UserAnswerPage = components['schemas']['UserAnswerPage'];
+export type StudyAnswerPage = components['schemas']['StudyAnswerPage'];

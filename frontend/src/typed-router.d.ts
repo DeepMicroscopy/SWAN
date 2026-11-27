@@ -25,7 +25,6 @@ declare module 'vue-router/auto-routes' {
     '/admin/studies/[id]': RouteRecordInfo<'/admin/studies/[id]', '/admin/studies/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     '/admin/uis/': RouteRecordInfo<'/admin/uis/', '/admin/uis', Record<never, never>, Record<never, never>>,
     '/admin/users/': RouteRecordInfo<'/admin/users/', '/admin/users', Record<never, never>, Record<never, never>>,
-    '/admin/users/[id]': RouteRecordInfo<'/admin/users/[id]', '/admin/users/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     '/grid.[id]': RouteRecordInfo<'/grid.[id]', '/grid/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     '/login': RouteRecordInfo<'/login', '/login', Record<never, never>, Record<never, never>>,
     '/overview': RouteRecordInfo<'/overview', '/overview', Record<never, never>, Record<never, never>>,

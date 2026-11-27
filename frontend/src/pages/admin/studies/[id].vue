@@ -1,10 +1,10 @@
 <script setup lang="ts">
-  import { onBeforeUnmount, ref } from 'vue';
+  import { computed, onBeforeUnmount, ref, watch } from 'vue';
   import DOMPurify from 'dompurify';
   import MarkdownIt from 'markdown-it';
   import { useRoute } from 'vue-router';
   import client from '@/client.ts';
-  import type { StudyProgress } from '@/api.ts';
+  import type { StudyAnswerPage, StudyProgress } from '@/api.ts';
   import { type ErrorData, getError, setError } from '@/util/fetch-errors.ts';
 
   const route = useRoute<'/admin/studies/[id]'>()
@@ -24,7 +24,60 @@
       .catch(err => console.log(err))
   }
 
+  // ---- the individual answers, optionally of one reviewer / one answer only
+  const answers = ref<StudyAnswerPage | null>(null)
+  const loadingAnswers = ref(false)
+  const reviewer = ref<string | null>(null)
+  const choice = ref<string | null>(null)
+  const pageNumber = ref(1)
+  const patchSize = ref(120)
+  const perPage = 60
+  const pageCount = computed(() => Math.max(1, Math.ceil((answers.value?.total ?? 0) / perPage)))
+
+  // the UI's own colors are not part of the progress response, so use fixed ones per direction
+  const colors: Record<string, string> = { left: '#1e88e5', right: '#e53935', up: '#43a047', down: '#fb8c00' }
+
+  function loadAnswers () {
+    loadingAnswers.value = true
+    client.GET('/v1/studies/{id}/answers/', {
+      params: {
+        path: { id: route.params.id },
+        query: {
+          user: reviewer.value ?? undefined,
+          choice: (choice.value as 'left' | 'right' | 'up' | 'down' | null) ?? undefined,
+          offset: (pageNumber.value - 1) * perPage,
+          limit: perPage,
+        },
+      },
+    })
+      .then(result => {
+        if (!result.response.ok) {
+          setError(error.value, result.error, result.response)
+          return
+        }
+        answers.value = result.data as StudyAnswerPage
+      })
+      .catch(err => console.log(err))
+      .finally(() => { loadingAnswers.value = false })
+  }
+
+  function showReviewer (user: string | null) {
+    reviewer.value = reviewer.value === user ? null : user
+  }
+
+  watch([reviewer, choice], () => {
+    // changing the filter while on page 3 would otherwise load a page that may not exist
+    if (pageNumber.value === 1) loadAnswers()
+    else pageNumber.value = 1
+  })
+  watch(pageNumber, loadAnswers)
+
+  function src (index: number | null | undefined): string {
+    return `/v1/datasets/${answers.value?.dataset}/${index}/`
+  }
+
   load()
+  loadAnswers()
   // the reviewers keep working while this page is open
   const timer = setInterval(load, 30_000)
   onBeforeUnmount(() => clearInterval(timer))
@@ -73,9 +126,24 @@
 
       <v-card class="mb-4" title="Reviewers" variant="outlined">
         <v-list>
-          <v-list-item v-for="r in progress.reviewers" :key="r.username">
+          <v-list-item
+            v-for="r in progress.reviewers"
+            :key="r.username"
+            :active="reviewer !== null && reviewer === r.user"
+            :disabled="!r.user"
+            @click="showReviewer(r.user ?? null)"
+          >
             <v-list-item-title>{{ r.username }}</v-list-item-title>
             <v-list-item-subtitle>last activity: {{ formatTime(r.last_activity) }}</v-list-item-subtitle>
+            <div class="d-flex flex-wrap ga-1 mt-1">
+              <v-chip
+                v-for="a in r.answers"
+                :key="a.choice"
+                size="x-small"
+                :style="{ background: colors[a.choice], color: 'white' }"
+                variant="flat"
+              >{{ a.label ?? a.choice }}: {{ a.count }}</v-chip>
+            </div>
             <v-progress-linear
               class="mt-2"
               :color="r.complete ? 'success' : 'primary'"
@@ -99,6 +167,71 @@
         <v-card-text class="d-flex flex-wrap ga-2">
           <v-chip v-for="a in progress.answers" :key="a.choice" variant="tonal">{{ a.label ?? a.choice }}: {{ a.count }}</v-chip>
           <span v-if="progress.answers.length === 0" class="text-medium-emphasis">No answers yet.</span>
+        </v-card-text>
+      </v-card>
+
+      <v-card class="mb-4" variant="outlined">
+        <v-card-title class="d-flex flex-wrap align-center ga-4">
+          Answers
+          <v-chip
+            v-if="reviewer"
+            closable
+            size="small"
+            @click:close="reviewer = null"
+          >{{ progress.reviewers.find(r => r.user === reviewer)?.username }}</v-chip>
+          <span v-else class="text-caption text-medium-emphasis">all reviewers – click a reviewer above to narrow down</span>
+        </v-card-title>
+        <v-card-text>
+          <div class="d-flex flex-wrap align-center ga-4 mb-4">
+            <v-btn-toggle v-model="choice" color="primary" density="compact" variant="outlined">
+              <v-btn v-for="a in progress.answers" :key="a.choice" :value="a.choice">{{ a.label ?? a.choice }}</v-btn>
+            </v-btn-toggle>
+            <v-slider
+              v-model="patchSize"
+              class="flex-grow-0"
+              density="compact"
+              hide-details
+              label="Size"
+              max="300"
+              min="64"
+              step="8"
+              style="min-width: 220px"
+            />
+            <span class="text-medium-emphasis">{{ answers?.total ?? 0 }} answers</span>
+          </div>
+
+          <v-progress-linear v-if="loadingAnswers" indeterminate />
+
+          <div class="d-flex flex-wrap ga-2">
+            <v-card
+              v-for="a in answers?.answers ?? []"
+              :key="`${a.user}-${a.index}`"
+              :style="{ width: patchSize + 'px', borderColor: colors[a.choice], borderWidth: '3px' }"
+              variant="outlined"
+            >
+              <v-img
+                aspect-ratio="1"
+                class="bg-grey-lighten-3"
+                cover
+                :src="src(a.dataset_index)"
+              />
+              <v-card-text class="pa-1 text-caption text-truncate" :title="`${a.file} · ${a.username} · ${formatTime(a.date)}`">
+                <v-icon :color="colors[a.choice]" size="x-small">mdi-circle</v-icon>
+                {{ a.label ?? a.choice }}
+                <div v-if="!reviewer" class="text-truncate text-medium-emphasis">{{ a.username }}</div>
+              </v-card-text>
+            </v-card>
+          </div>
+
+          <p v-if="!loadingAnswers && answers && answers.answers.length === 0" class="text-medium-emphasis">No answers.</p>
+
+          <v-pagination
+            v-if="pageCount > 1"
+            v-model="pageNumber"
+            class="mt-4"
+            :length="pageCount"
+            :total-visible="7"
+          />
         </v-card-text>
       </v-card>
 

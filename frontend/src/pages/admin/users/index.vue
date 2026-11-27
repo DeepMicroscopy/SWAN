@@ -152,13 +152,6 @@
       </template>
       <template #item.last_activity="{ item }">{{ formatTime(item.last_activity) }}</template>
       <template #item.actions="{ item }">
-        <v-btn
-          icon="mdi-chart-box-outline"
-          size="small"
-          title="Results"
-          :to="{ name: '/admin/users/[id]', params: { id: item.id } }"
-          variant="text"
-        />
         <v-btn icon="mdi-pencil" size="small" variant="text" @click="edit(item)" />
         <v-btn
           :icon="item.is_active ? 'mdi-account-off' : 'mdi-account-check'"

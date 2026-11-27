@@ -400,6 +400,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/studies/{id}/answers/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description The individual answers of the study's reviewers (latest per image, as in the export), by image index. */
+    get: operations['v1_studies_answers_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/studies/{id}/close/': {
     parameters: {
       query?: never;
@@ -556,42 +573,6 @@ export interface paths {
     head?: never;
     /** @description User management for staff. Users are never deleted (their answers stay attributable) - deactivate them instead. */
     patch: operations['v1_users_partial_update'];
-    trace?: never;
-  };
-  '/v1/users/{id}/results/': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** @description Every study this user has answered (or that is open to their groups) with progress and answer distribution.
-         *
-         *     Only the latest answer per image counts, as in the export. */
-    get: operations['v1_users_results_retrieve'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/v1/users/{id}/results/{study}/': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** @description The user's individual (latest) answers in a study, in the order they saw the images. */
-    get: operations['v1_users_results_answers_list'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
     trace?: never;
   };
 }
@@ -801,6 +782,8 @@ export interface components {
       complete: boolean;
       /** Format: date-time */
       last_activity: string | null;
+      /** @description How this reviewer's (latest) answers are distributed. */
+      answers: components['schemas']['AnswerCount'][];
     };
     Solution: {
       /** @default  */
@@ -852,6 +835,30 @@ export interface components {
       readonly index: number;
       solution: components['schemas']['SolutionConfig'] | null;
       ui: components['schemas']['Ui'];
+    };
+    StudyAnswer: {
+      /** Format: uuid */
+      user: string | null;
+      username: string;
+      /** @description Position in this reviewer's shuffled order of the study. */
+      index: number;
+      file: string;
+      /** @description Index in the dataset (for the dataset entry endpoint). */
+      dataset_index: number | null;
+      choice: string;
+      label: string | null;
+      /** Format: date-time */
+      date: string;
+    };
+    StudyAnswerPage: {
+      /** Format: uuid */
+      study: string;
+      /** Format: uuid */
+      dataset: string;
+      total: number;
+      offset: number;
+      limit: number;
+      answers: components['schemas']['StudyAnswer'][];
     };
     StudyCreate: {
       /** Format: uuid */
@@ -1016,53 +1023,6 @@ export interface components {
       readonly classified: number;
       /** Format: date-time */
       readonly last_activity: string | null;
-    };
-    UserAnswer: {
-      /** @description Position in this user's shuffled order of the study. */
-      index: number;
-      file: string;
-      /** @description Index in the dataset (for the dataset entry endpoint). */
-      dataset_index: number | null;
-      choice: string;
-      label: string | null;
-      /** Format: date-time */
-      date: string;
-    };
-    UserAnswerCount: {
-      choice: string;
-      label: string | null;
-      count: number;
-    };
-    UserAnswerPage: {
-      /** Format: uuid */
-      study: string;
-      /** Format: uuid */
-      dataset: string;
-      total: number;
-      offset: number;
-      limit: number;
-      answers: components['schemas']['UserAnswer'][];
-    };
-    UserResults: {
-      /** Format: uuid */
-      user: string;
-      username: string;
-      studies: components['schemas']['UserStudyResult'][];
-    };
-    UserStudyResult: {
-      /** Format: uuid */
-      study: string;
-      title: string;
-      /** Format: uuid */
-      dataset: string;
-      file_count: number;
-      classified: number;
-      complete: boolean;
-      /** Format: date-time */
-      first_activity: string | null;
-      /** Format: date-time */
-      last_activity: string | null;
-      answers: components['schemas']['UserAnswerCount'][];
     };
   };
   responses: never;
@@ -1698,6 +1658,37 @@ export interface operations {
       };
     };
   };
+  v1_studies_answers_retrieve: {
+    parameters: {
+      query?: {
+        /** @description Only this answer. */
+        choice?: 'down' | 'left' | 'right' | 'up';
+        /** @description Page size, at most 500. Default 100. */
+        limit?: number;
+        /** @description First answer of the page. Default 0. */
+        offset?: number;
+        /** @description Only this reviewer's answers. */
+        user?: string;
+      };
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this study. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StudyAnswerPage'];
+        };
+      };
+    };
+  };
   v1_studies_close_create: {
     parameters: {
       query?: never;
@@ -2023,58 +2014,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UserAdmin'];
-        };
-      };
-    };
-  };
-  v1_users_results_retrieve: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description A UUID string identifying this user. */
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserResults'];
-        };
-      };
-    };
-  };
-  v1_users_results_answers_list: {
-    parameters: {
-      query?: {
-        /** @description Only this answer. */
-        choice?: 'down' | 'left' | 'right' | 'up';
-        /** @description Page size, at most 500. Default 100. */
-        limit?: number;
-        /** @description First answer of the page. Default 0. */
-        offset?: number;
-      };
-      header?: never;
-      path: {
-        /** @description A UUID string identifying this user. */
-        id: string;
-        study: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserAnswerPage'];
         };
       };
     };

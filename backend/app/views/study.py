@@ -1,12 +1,13 @@
 import datetime
 import os
+import uuid
 
 import magic
 from django.contrib.auth.models import Group
 from django.db.models import Count, Max, Q
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiTypes
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
@@ -119,18 +120,42 @@ class StudyCreateSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class AnswerCountSerializer(serializers.Serializer):
+    choice = serializers.CharField()
+    label = serializers.CharField(allow_null=True)
+    count = serializers.IntegerField()
+
+
 class ReviewerProgressSerializer(serializers.Serializer):
     user = serializers.UUIDField(allow_null=True)
     username = serializers.CharField()
     classified = serializers.IntegerField()
     complete = serializers.BooleanField()
     last_activity = serializers.DateTimeField(allow_null=True)
+    answers = AnswerCountSerializer(many=True, help_text="How this reviewer's (latest) answers are distributed.")
 
 
-class AnswerCountSerializer(serializers.Serializer):
+class StudyAnswerSerializer(serializers.Serializer):
+    user = serializers.UUIDField(allow_null=True)
+    username = serializers.CharField()
+    index = serializers.IntegerField(help_text="Position in this reviewer's shuffled order of the study.")
+    file = serializers.CharField()
+    dataset_index = serializers.IntegerField(allow_null=True, help_text="Index in the dataset (for the dataset entry endpoint).")
     choice = serializers.CharField()
     label = serializers.CharField(allow_null=True)
-    count = serializers.IntegerField()
+    date = serializers.DateTimeField()
+
+
+class StudyAnswerPageSerializer(serializers.Serializer):
+    study = serializers.UUIDField()
+    dataset = serializers.UUIDField()
+    total = serializers.IntegerField()
+    offset = serializers.IntegerField()
+    limit = serializers.IntegerField()
+    answers = StudyAnswerSerializer(many=True)
+
+
+MAX_PAGE = 500
 
 
 class StudyProgressSerializer(serializers.Serializer):
@@ -170,11 +195,19 @@ def study_progress(study: Study) -> dict:
                 "user": member.id, "username": member.username, "classified": 0, "last_activity": None,
             })
 
+    labels = study.ui.labels or {}
+
+    per_reviewer: dict = {}
+    for row in get_queryset_users(study.id).values("user", "choice").annotate(n=Count("id")).order_by("choice"):
+        per_reviewer.setdefault(row["user"], []).append({
+            "choice": row["choice"], "label": (labels.get(row["choice"]) or {}).get("text"), "count": row["n"],
+        })
+
     result = sorted(reviewers.values(), key=lambda r: r["username"])
     for r in result:
         r["complete"] = file_count > 0 and r["classified"] >= file_count
+        r["answers"] = per_reviewer.get(r["user"], [])
 
-    labels = study.ui.labels or {}
     answers = [
         {
             "choice": row["choice"],
@@ -306,6 +339,54 @@ class StudyViewSet(viewsets.GenericViewSet):
         """Every study with its progress, for the staff overview (no matter who may take part)."""
         studies = Study.objects.select_related("dataset", "group", "ui").order_by("-pub_date")
         return Response(StudyProgressSerializer([study_progress(st) for st in studies], many=True).data)
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("user", OpenApiTypes.UUID, description="Only this reviewer's answers."),
+            OpenApiParameter("choice", str, enum=["left", "right", "up", "down"], description="Only this answer."),
+            OpenApiParameter("offset", int, description="First answer of the page. Default 0."),
+            OpenApiParameter("limit", int, description=f"Page size, at most {MAX_PAGE}. Default 100."),
+        ],
+        responses=StudyAnswerPageSerializer,
+    )
+    @action(detail=True, methods=["get"])
+    def answers(self, request, pk=None):
+        """The individual answers of the study's reviewers (latest per image, as in the export), by image index."""
+        study = get_object_or_404(Study.objects.select_related("dataset", "ui"), pk=pk)
+        try:
+            offset = max(0, int(request.query_params.get("offset", 0)))
+            limit = min(MAX_PAGE, max(1, int(request.query_params.get("limit", 100))))
+        except ValueError:
+            return Response({"detail": "offset and limit must be integers"}, status=status.HTTP_400_BAD_REQUEST)
+
+        rows = get_queryset_users(study.id).select_related("user")
+        user = request.query_params.get("user")
+        if user:
+            try:
+                rows = rows.filter(user_id=uuid.UUID(user))
+            except ValueError:
+                return Response({"detail": "user must be a UUID"}, status=status.HTTP_400_BAD_REQUEST)
+        choice = request.query_params.get("choice")
+        if choice:
+            if choice not in ("left", "right", "up", "down"):
+                return Response({"detail": "choice must be left, right, up or down"}, status=status.HTTP_400_BAD_REQUEST)
+            rows = rows.filter(choice=choice)
+        rows = rows.order_by("index", "user__username")
+
+        labels = study.ui.labels or {}
+        position = {name: i for i, name in enumerate(study.dataset.file_list or [])}
+        page = [
+            {
+                "user": r.user_id, "username": r.user.username if r.user else "(deleted user)",
+                "index": r.index, "file": r.file, "dataset_index": position.get(r.file), "choice": r.choice,
+                "label": (labels.get(r.choice) or {}).get("text"), "date": r.date,
+            }
+            for r in rows[offset:offset + limit]
+        ]
+        return Response(StudyAnswerPageSerializer({
+            "study": study.id, "dataset": study.dataset_id, "total": rows.count(),
+            "offset": offset, "limit": limit, "answers": page,
+        }).data)
 
     @extend_schema(request=None, responses=StudyProgressSerializer)
     @action(detail=True, methods=["get"])
