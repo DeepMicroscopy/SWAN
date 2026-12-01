@@ -128,6 +128,7 @@ paths:
       - api
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -156,6 +157,7 @@ paths:
       - Auth
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -181,6 +183,7 @@ paths:
               $ref: '#/components/schemas/InfoRequest'
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -208,6 +211,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -229,6 +233,7 @@ paths:
       - Auth
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -243,6 +248,7 @@ paths:
       - Auth
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -270,6 +276,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '201':
@@ -299,6 +306,7 @@ paths:
       - Classify
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -307,6 +315,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClassifyOutput'
           description: ''
+  /v1/classify/{id}/all/:
+    get:
+      operationId: v1_classify_all_retrieve
+      description: The latest answer for every image the requester has classified
+        in this study (for the grid view).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      tags:
+      - Classify
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentChoices'
+          description: ''
+  /v1/classify/bulk/:
+    post:
+      operationId: v1_classify_bulk_create
+      description: |-
+        Classify many images at once. Like `create`, answers are appended; the newest one wins.
+
+        All items are validated first, nothing is stored if one index is out of range.
+      tags:
+      - Classify
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentChoices'
+          description: ''
   /v1/datasets/:
     get:
       operationId: v1_datasets_list
@@ -314,6 +380,7 @@ paths:
       - Dataset
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -322,6 +389,32 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Dataset'
+          description: ''
+    post:
+      operationId: v1_datasets_create
+      tags:
+      - Dataset
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Dataset'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Dataset'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dataset'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dataset'
           description: ''
   /v1/datasets/{id}/:
     get:
@@ -338,6 +431,7 @@ paths:
       - Dataset
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -367,6 +461,7 @@ paths:
       - Dataset
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -374,6 +469,79 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /v1/datasets/{id}/files/:
+    get:
+      operationId: v1_datasets_files_retrieve
+      description: A page of the dataset's files, each with the solution (if any study
+        on this dataset has one).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this dataset.
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Page size, at most 500. Default 100.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: First file of the page. Default 0.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Substring of the file name.
+      - in: query
+        name: solutions
+        schema:
+          type: string
+          enum:
+          - all
+          - with
+          - without
+        description: Only files with / without a solution. Default all.
+      - in: query
+        name: study
+        schema:
+          type: string
+        description: Only look at the solution of this study.
+      tags:
+      - Dataset
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetFilePage'
+          description: ''
+  /v1/datasets/summary/:
+    get:
+      operationId: v1_datasets_summary_list
+      description: All datasets without their file lists, with how many studies (and
+        solutions) they have.
+      tags:
+      - Dataset
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DatasetSummary'
           description: ''
   /v1/export/{study}/csv/:
     get:
@@ -390,12 +558,118 @@ paths:
       - Export
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
             image/svg+xml:
               schema:
                 type: string
+          description: ''
+  /v1/export/{study}/results/:
+    get:
+      operationId: v1_export_results_retrieve
+      description: The latest classification of every registered reviewer for each
+        image, as JSON
+      parameters:
+      - in: path
+        name: study
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Export
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /v1/groups/:
+    get:
+      operationId: v1_groups_list
+      description: |-
+        Reviewer groups. A study with a group is only visible to its members.
+
+        `POST` makes a group with the given members, or - when a group of that name exists - adds the members to it (it never
+        removes anyone and never touches other groups), so a service can set groups up repeatedly.
+      tags:
+      - Group
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+          description: ''
+    post:
+      operationId: v1_groups_create
+      description: |-
+        Reviewer groups. A study with a group is only visible to its members.
+
+        `POST` makes a group with the given members, or - when a group of that name exists - adds the members to it (it never
+        removes anyone and never touches other groups), so a service can set groups up repeatedly.
+      tags:
+      - Group
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+          description: ''
+  /v1/groups/{id}/:
+    get:
+      operationId: v1_groups_retrieve
+      description: |-
+        Reviewer groups. A study with a group is only visible to its members.
+
+        `POST` makes a group with the given members, or - when a group of that name exists - adds the members to it (it never
+        removes anyone and never touches other groups), so a service can set groups up repeatedly.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this group.
+        required: true
+      tags:
+      - Group
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
           description: ''
   /v1/share/{study}/anonymous/:
     get:
@@ -413,6 +687,7 @@ paths:
       - Share
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -435,6 +710,7 @@ paths:
       - Share
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -449,6 +725,7 @@ paths:
       - Study
       security:
       - cookieAuth: []
+      - tokenAuth: []
       responses:
         '200':
           content:
@@ -457,6 +734,32 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/StudyList'
+          description: ''
+    post:
+      operationId: v1_studies_create
+      tags:
+      - Study
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StudyCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StudyCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyCreate'
           description: ''
   /v1/studies/{id}/:
     get:
@@ -473,6 +776,7 @@ paths:
       - Study
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -503,6 +807,7 @@ paths:
       - Study
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -511,6 +816,82 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /v1/studies/{id}/answers/:
+    get:
+      operationId: v1_studies_answers_retrieve
+      description: The individual answers of the study's reviewers (latest per image,
+        as in the export), by image index.
+      parameters:
+      - in: query
+        name: choice
+        schema:
+          type: string
+          enum:
+          - down
+          - left
+          - right
+          - up
+        description: Only this answer.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Page size, at most 500. Default 100.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: First answer of the page. Default 0.
+      - in: query
+        name: user
+        schema:
+          type: string
+          format: uuid
+        description: Only this reviewer's answers.
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyAnswerPage'
+          description: ''
+  /v1/studies/{id}/close/:
+    post:
+      operationId: v1_studies_close_create
+      description: 'Takes the study off the reviewers'' overview (its end is now).
+        Nothing is deleted: the answers stay and can still be read.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyProgress'
           description: ''
   /v1/studies/{id}/postponed/:
     get:
@@ -527,6 +908,7 @@ paths:
       - Study
       security:
       - cookieAuth: []
+      - tokenAuth: []
       - {}
       responses:
         '200':
@@ -535,11 +917,396 @@ paths:
               schema:
                 $ref: '#/components/schemas/Postponed'
           description: ''
+  /v1/studies/{id}/progress/:
+    get:
+      operationId: v1_studies_progress_retrieve
+      description: |-
+        How many images each reviewer has classified. A reviewer is complete once every image has an answer.
+
+        Members of the study's group are listed even if they have not started yet.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyProgress'
+          description: ''
+  /v1/studies/all/:
+    get:
+      operationId: v1_studies_all_list
+      description: Every study with its progress, for the staff overview (no matter
+        who may take part).
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyProgress'
+          description: ''
+  /v1/uis/:
+    get:
+      operationId: v1_uis_list
+      description: |-
+        The swipe interface (labels per direction) that studies are shown with.
+
+        A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+        answers are resolved at export time.
+      tags:
+      - Ui
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UiAdmin'
+          description: ''
+    post:
+      operationId: v1_uis_create
+      description: |-
+        The swipe interface (labels per direction) that studies are shown with.
+
+        A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+        answers are resolved at export time.
+      tags:
+      - Ui
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAdmin'
+          description: ''
+  /v1/uis/{id}/:
+    get:
+      operationId: v1_uis_retrieve
+      description: |-
+        The swipe interface (labels per direction) that studies are shown with.
+
+        A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+        answers are resolved at export time.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this ui.
+        required: true
+      tags:
+      - Ui
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAdmin'
+          description: ''
+    put:
+      operationId: v1_uis_update
+      description: |-
+        The swipe interface (labels per direction) that studies are shown with.
+
+        A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+        answers are resolved at export time.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this ui.
+        required: true
+      tags:
+      - Ui
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UiAdmin'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAdmin'
+          description: ''
+    patch:
+      operationId: v1_uis_partial_update
+      description: |-
+        The swipe interface (labels per direction) that studies are shown with.
+
+        A UI that studies already use can be edited, but that changes how those studies look - the label *texts* of old
+        answers are resolved at export time.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this ui.
+        required: true
+      tags:
+      - Ui
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUiAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUiAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUiAdmin'
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAdmin'
+          description: ''
+  /v1/users/:
+    get:
+      operationId: v1_users_list
+      description: User management for staff. Users are never deleted (their answers
+        stay attributable) - deactivate them instead.
+      tags:
+      - User
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserAdmin'
+          description: ''
+    post:
+      operationId: v1_users_create
+      description: User management for staff. Users are never deleted (their answers
+        stay attributable) - deactivate them instead.
+      tags:
+      - User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
+  /v1/users/{id}/:
+    get:
+      operationId: v1_users_retrieve
+      description: User management for staff. Users are never deleted (their answers
+        stay attributable) - deactivate them instead.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - User
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
+    put:
+      operationId: v1_users_update
+      description: User management for staff. Users are never deleted (their answers
+        stay attributable) - deactivate them instead.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserAdmin'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
+    patch:
+      operationId: v1_users_partial_update
+      description: User management for staff. Users are never deleted (their answers
+        stay attributable) - deactivate them instead.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdmin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdmin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdmin'
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
 components:
   schemas:
+    AnswerCount:
+      type: object
+      properties:
+        choice:
+          type: string
+        label:
+          type: string
+          nullable: true
+        count:
+          type: integer
+      required:
+      - choice
+      - count
+      - label
     BlankEnum:
       enum:
       - ''
+    BulkInput:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkItem'
+      required:
+      - items
+      - study
+    BulkItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        choice:
+          $ref: '#/components/schemas/ChoiceEnum'
+      required:
+      - choice
+      - index
     ChoiceEnum:
       enum:
       - up
@@ -586,6 +1353,29 @@ components:
       - education
       - index
       - study
+    CurrentChoice:
+      type: object
+      properties:
+        index:
+          type: integer
+        choice:
+          type: string
+      required:
+      - choice
+      - index
+    CurrentChoices:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrentChoice'
+      required:
+      - choices
+      - study
     Dataset:
       type: object
       properties:
@@ -604,17 +1394,91 @@ components:
             inside the archive.
         file_count:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          readOnly: true
           nullable: true
           description: The number of files in the dataset. Calculated automatically.
         file_list:
+          readOnly: true
           nullable: true
           description: A list of all files in the dataset. Calculated automatically.
       required:
       - archive
+      - file_count
+      - file_list
       - id
+      - title
+    DatasetFile:
+      type: object
+      properties:
+        index:
+          type: integer
+          description: Position in the dataset (usable with the entry endpoint).
+        name:
+          type: string
+        has_solution:
+          type: boolean
+        solution_text:
+          type: string
+          nullable: true
+        solution_choice:
+          type: string
+          nullable: true
+        studies:
+          type: array
+          items:
+            type: string
+          description: Titles of studies whose solution covers this file.
+      required:
+      - has_solution
+      - index
+      - name
+      - solution_choice
+      - solution_text
+      - studies
+    DatasetFilePage:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Number of files matching the filter.
+        offset:
+          type: integer
+        limit:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatasetFile'
+      required:
+      - files
+      - limit
+      - offset
+      - total
+    DatasetSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        file_count:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        study_count:
+          type: integer
+        solution_count:
+          type: integer
+          description: Studies on this dataset that have a solution.
+      required:
+      - created_at
+      - file_count
+      - id
+      - solution_count
+      - study_count
       - title
     Detail:
       type: object
@@ -641,6 +1505,53 @@ components:
           type: string
       required:
       - detail
+    Group:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        user_set:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
+          readOnly: true
+      required:
+      - id
+      - name
+      - user_set
+    GroupCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        usernames:
+          type: array
+          items:
+            type: string
+          description: Members of the group; every one must be an existing user.
+      required:
+      - name
+    GroupMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+      required:
+      - id
+      - username
     InfoRequest:
       type: object
       properties:
@@ -672,6 +1583,103 @@ components:
     NullEnum:
       enum:
       - null
+    PatchedUiAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          description: Only used for display purposes in the study creation.
+          maxLength: 200
+        labels:
+          $ref: '#/components/schemas/UiAdminLabel'
+        postpone:
+          nullable: true
+          description: |-
+            (optional) The direction to mark images for another round of classification.
+
+            * `left` - left
+            * `right` - right
+            * `up` - up
+            * `down` - down
+          oneOf:
+          - $ref: '#/components/schemas/PostponeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        pixelated:
+          type: boolean
+          description: Use 'pixelated' image-rendering.
+        default_scale:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: The default scale of images in the study. Values in percent.
+        study_count:
+          type: integer
+          readOnly: true
+          default: 0
+    PatchedUserAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 6
+        is_active:
+          type: boolean
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        is_staff:
+          type: boolean
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        groups:
+          type: array
+          items:
+            type: integer
+        group_names:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        classified:
+          type: integer
+          readOnly: true
+          default: 0
+        last_activity:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
     PostponeEnum:
       enum:
       - left
@@ -693,6 +1701,35 @@ components:
             type: integer
       required:
       - images
+    ReviewerProgress:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        username:
+          type: string
+        classified:
+          type: integer
+        complete:
+          type: boolean
+        last_activity:
+          type: string
+          format: date-time
+          nullable: true
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerCount'
+          description: How this reviewer's (latest) answers are distributed.
+      required:
+      - answers
+      - classified
+      - complete
+      - last_activity
+      - user
+      - username
     Solution:
       type: object
       properties:
@@ -736,8 +1773,11 @@ components:
           type: boolean
         username:
           type: string
+        staff:
+          type: boolean
       required:
       - authenticated
+      - staff
       - username
     Study:
       type: object
@@ -793,6 +1833,111 @@ components:
       - solution
       - title
       - ui
+    StudyAnswer:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        username:
+          type: string
+        index:
+          type: integer
+          description: Position in this reviewer's shuffled order of the study.
+        file:
+          type: string
+        dataset_index:
+          type: integer
+          nullable: true
+          description: Index in the dataset (for the dataset entry endpoint).
+        choice:
+          type: string
+        label:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date-time
+      required:
+      - choice
+      - dataset_index
+      - date
+      - file
+      - index
+      - label
+      - user
+      - username
+    StudyAnswerPage:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        dataset:
+          type: string
+          format: uuid
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudyAnswer'
+      required:
+      - answers
+      - dataset
+      - limit
+      - offset
+      - study
+      - total
+    StudyCreate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          description: The title of the study. Visible in all interfaces.
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          description: (optional) A short description of the study. Markdown is supported.
+        pub_date:
+          type: string
+          format: date-time
+          title: Start
+          description: The study will be visible on the overview at this time.
+        end_date:
+          type: string
+          format: date-time
+          title: End
+          description: The study will be removed from the overview at this time.
+        group:
+          type: integer
+          nullable: true
+        anonymous:
+          type: boolean
+          description: Adds an authentication tag to the URL allowing anonymous access.
+        dataset:
+          type: string
+          format: uuid
+        ui:
+          type: string
+          format: uuid
+      required:
+      - dataset
+      - end_date
+      - id
+      - pub_date
+      - title
+      - ui
     StudyList:
       type: object
       properties:
@@ -839,6 +1984,55 @@ components:
       - length
       - pub_date
       - title
+    StudyProgress:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        group:
+          type: string
+          nullable: true
+        pub_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        anonymous:
+          type: boolean
+        dataset_title:
+          type: string
+        file_count:
+          type: integer
+        reviewers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewerProgress'
+        complete_reviewers:
+          type: integer
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerCount'
+      required:
+      - anonymous
+      - answers
+      - complete_reviewers
+      - dataset_title
+      - description
+      - end_date
+      - file_count
+      - group
+      - pub_date
+      - reviewers
+      - study
+      - title
     Ui:
       type: object
       properties:
@@ -873,6 +2067,70 @@ components:
       required:
       - labels
       - title
+    UiAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          description: Only used for display purposes in the study creation.
+          maxLength: 200
+        labels:
+          $ref: '#/components/schemas/UiAdminLabel'
+        postpone:
+          nullable: true
+          description: |-
+            (optional) The direction to mark images for another round of classification.
+
+            * `left` - left
+            * `right` - right
+            * `up` - up
+            * `down` - down
+          oneOf:
+          - $ref: '#/components/schemas/PostponeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        pixelated:
+          type: boolean
+          description: Use 'pixelated' image-rendering.
+        default_scale:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: The default scale of images in the study. Values in percent.
+        study_count:
+          type: integer
+          readOnly: true
+          default: 0
+      required:
+      - id
+      - labels
+      - study_count
+      - title
+    UiAdminLabel:
+      type: object
+      description: A direction that is left out (or null) is disabled.
+      properties:
+        left:
+          allOf:
+          - $ref: '#/components/schemas/UiDirection'
+          nullable: true
+        right:
+          allOf:
+          - $ref: '#/components/schemas/UiDirection'
+          nullable: true
+        up:
+          allOf:
+          - $ref: '#/components/schemas/UiDirection'
+          nullable: true
+        down:
+          allOf:
+          - $ref: '#/components/schemas/UiDirection'
+          nullable: true
     UiDirection:
       type: object
       properties:
@@ -913,8 +2171,79 @@ components:
       - left
       - right
       - up
+    UserAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 6
+        is_active:
+          type: boolean
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        is_staff:
+          type: boolean
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        groups:
+          type: array
+          items:
+            type: integer
+        group_names:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        classified:
+          type: integer
+          readOnly: true
+          default: 0
+        last_activity:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - classified
+      - date_joined
+      - group_names
+      - id
+      - last_activity
+      - last_login
+      - username
   securitySchemes:
     cookieAuth:
       type: apiKey
       in: cookie
       name: sessionid
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"

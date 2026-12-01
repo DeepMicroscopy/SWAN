@@ -76,6 +76,14 @@
 
         <template #append>
           <v-btn
+            class="grid-link"
+            color="grey-lighten-1"
+            icon="mdi-view-grid"
+            title="Grid view (desktop)"
+            :to="{ name: '/grid.[id]', params: { id: study.id } }"
+            variant="text"
+          />
+          <v-btn
             color="grey-lighten-1"
             icon="mdi-information"
             variant="text"
@@ -92,5 +100,11 @@
 </template>
 
 <style scoped lang="sass">
+// the grid view needs a mouse: hide the entry on touch devices, however wide the screen is
+.grid-link
+  display: none
 
+@media (hover: hover) and (pointer: fine)
+  .grid-link
+    display: inline-flex
 </style>
