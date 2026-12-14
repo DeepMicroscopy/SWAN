@@ -20,3 +20,4 @@ export type UserAdmin = components['schemas']['UserAdmin'];
 export type Group = components['schemas']['Group'];
 export type CurrentChoices = components['schemas']['CurrentChoices'];
 export type StudyAnswerPage = components['schemas']['StudyAnswerPage'];
+export type UnansweredPage = components['schemas']['UnansweredPage'];

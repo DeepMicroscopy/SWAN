@@ -8,6 +8,7 @@
     "end_date": "2035-01-01T10:10:10Z",
     "educational": true,
     "length": 1,
-    "index": 0
+    "index": 0,
+    "answered": 0
   }
 ]

@@ -1023,6 +1023,86 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudyProgress'
           description: ''
+  /v1/studies/{id}/skipped/:
+    get:
+      operationId: v1_studies_skipped_retrieve
+      description: The images the requester swiped past without a stored answer (so
+        the swipe view can offer them again).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postponed'
+          description: ''
+  /v1/studies/{id}/unanswered/:
+    get:
+      operationId: v1_studies_unanswered_retrieve
+      description: |-
+        The images a reviewer has no answer for, in the order they see them.
+
+        A reviewer who swiped through everything but has `skipped` images shows as finished in the swipe view, although
+        the export lacks those images.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this study.
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Page size, at most 500. Default 100.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: First image of the page. Default 0.
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - all
+          - skipped
+        description: '`skipped` (default): only images swiped past without a stored
+          answer. `all`: every image without an answer.'
+      - in: query
+        name: user
+        schema:
+          type: string
+          format: uuid
+        description: The reviewer.
+        required: true
+      tags:
+      - Study
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnansweredPage'
+          description: ''
   /v1/studies/all/:
     get:
       operationId: v1_studies_all_list
@@ -1741,6 +1821,12 @@ components:
           type: boolean
           title: Staff status
           description: Designates whether the user can log into this admin site.
+        is_superuser:
+          type: boolean
+          readOnly: true
+          title: Superuser status
+          description: Designates that this user has all permissions without explicitly
+            assigning them.
         groups:
           type: array
           items:
@@ -1806,6 +1892,14 @@ components:
           type: string
           format: date-time
           nullable: true
+        position:
+          type: integer
+          description: 'Where the reviewer''s swiping stopped: the furthest image
+            answered, plus one. This is what the swipe view shows as progress.'
+        skipped:
+          type: integer
+          description: Images before `position` that have no answer (swiped past without
+            being stored). They are not part of `classified`.
         answers:
           type: array
           items:
@@ -1816,6 +1910,8 @@ components:
       - classified
       - complete
       - last_activity
+      - position
+      - skipped
       - user
       - username
     Solution:
@@ -1912,6 +2008,11 @@ components:
         index:
           type: integer
           readOnly: true
+        answered:
+          type: integer
+          readOnly: true
+          description: Images with a stored answer. `index` is only where the swiping
+            stopped, so it can be larger.
         solution:
           allOf:
           - $ref: '#/components/schemas/SolutionConfig'
@@ -1919,6 +2020,7 @@ components:
         ui:
           $ref: '#/components/schemas/Ui'
       required:
+      - answered
       - educational
       - end_date
       - id
@@ -2071,7 +2173,13 @@ components:
         index:
           type: integer
           readOnly: true
+        answered:
+          type: integer
+          readOnly: true
+          description: Images with a stored answer. `index` is only where the swiping
+            stopped, so it can be larger.
       required:
+      - answered
       - educational
       - end_date
       - id
@@ -2266,6 +2374,60 @@ components:
       - left
       - right
       - up
+    UnansweredImage:
+      type: object
+      properties:
+        index:
+          type: integer
+          description: Position in this reviewer's shuffled order of the study.
+        file:
+          type: string
+        dataset_index:
+          type: integer
+          nullable: true
+          description: Index in the dataset (for the dataset entry endpoint).
+        skipped:
+          type: boolean
+          description: 'Before the reviewer''s position: swiped past, but nothing
+            stored.'
+      required:
+      - dataset_index
+      - file
+      - index
+      - skipped
+    UnansweredPage:
+      type: object
+      properties:
+        study:
+          type: string
+          format: uuid
+        dataset:
+          type: string
+          format: uuid
+        user:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnansweredImage'
+      required:
+      - dataset
+      - images
+      - limit
+      - offset
+      - position
+      - study
+      - total
+      - user
     UserAdmin:
       type: object
       properties:
@@ -2297,6 +2459,12 @@ components:
           type: boolean
           title: Staff status
           description: Designates whether the user can log into this admin site.
+        is_superuser:
+          type: boolean
+          readOnly: true
+          title: Superuser status
+          description: Designates that this user has all permissions without explicitly
+            assigning them.
         groups:
           type: array
           items:
@@ -2329,6 +2497,7 @@ components:
       - date_joined
       - group_names
       - id
+      - is_superuser
       - last_activity
       - last_login
       - username

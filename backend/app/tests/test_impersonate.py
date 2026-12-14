@@ -57,7 +57,11 @@ class Impersonate(TestCase):
         root = User.objects.create_user(username="root", password="x", is_superuser=True)
         inactive = User.objects.create_user(username="gone", password="x", is_active=False)
         self.assertEqual(self.start(staff).status_code, 403)  # no way to reach other staff / superusers
-        self.assertEqual(self.start(root).status_code, 403)
+        r = self.start(root)
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("superuser", r.json()["detail"])  # says why, e.g. a superuser who is not flagged as staff
+        listed = {u["username"]: u for u in self.session.get("/v1/users/").json()}
+        self.assertTrue(listed["root"]["is_superuser"] and not listed["root"]["is_staff"])
         self.assertEqual(self.start(inactive).status_code, 400)
         self.assertEqual(self.start(self.admin).status_code, 400)
         self.assertEqual(self.session.post(IMPERSONATE, {"user": "00000000-0000-0000-0000-000000000000"}, format="json").status_code, 404)

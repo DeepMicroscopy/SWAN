@@ -66,24 +66,39 @@ meta:
     }
   }, { immediate: true })
 
+  const toCards = (images: number[]): Card[] =>
+    images.map(index => ({ index, image: `/v1/studies/${study.id}/${index}/` }))
+
+  const skippedCount = ref(0)
+  const showSkippedInfo = ref(false)
+
   const closeAppreciation = async () => {
     showAppreciation.value = false
 
-    if (!study.ui.postpone) return
+    let extra: Card[] = []
 
-    const { data: postponed, error: err, response } = await client.GET('/v1/studies/{id}/postponed/', { params: { path: { id: route.params.id } } })
-    if (err) {
-      setError(error.value, err, response)
-      return
+    // images that were swiped past without a stored answer come first (the progress alone cannot tell)
+    const skipped = await client.GET('/v1/studies/{id}/skipped/', { params: { path: { id: route.params.id } } })
+    if (!skipped.response.ok) {
+      setError(error.value, skipped.error, skipped.response)
+    } else if (skipped.data && skipped.data.images.length > 0) {
+      extra = toCards(skipped.data.images)
+      skippedCount.value = extra.length
+      showSkippedInfo.value = true
     }
 
-    const result: Card[] = []
-
-    for (const index of postponed.images) {
-      result.push({ index, image: `/v1/studies/${study.id}/${index}/` })
+    if (study.ui.postpone) {
+      const { data: postponed, error: err, response } = await client.GET('/v1/studies/{id}/postponed/', { params: { path: { id: route.params.id } } })
+      if (err) {
+        setError(error.value, err, response)
+      } else {
+        extra = extra.concat(toCards(postponed.images))
+      }
     }
 
-    cards.value = cards.value.concat(result)
+    if (extra.length > 0) {
+      cards.value = cards.value.concat(extra)
+    }
   }
 
   const forward = (event: SwipeEvent) => {
@@ -318,6 +333,10 @@ meta:
     :timeout="-1"
     @close="fatalError.show = false"
   />
+
+  <v-snackbar v-model="showSkippedInfo" color="info" timeout="8000">
+    {{ skippedCount }} {{ skippedCount === 1 ? 'image was' : 'images were' }} skipped earlier without an answer – they follow now.
+  </v-snackbar>
 
   <IntroOverlay :is-visible="showOverlay" @close="closeOverlay" />
 </template>

@@ -4,7 +4,7 @@
   import MarkdownIt from 'markdown-it';
   import { useRoute } from 'vue-router';
   import client from '@/client.ts';
-  import type { StudyAnswerPage, StudyProgress } from '@/api.ts';
+  import type { StudyAnswerPage, StudyProgress, UnansweredPage } from '@/api.ts';
   import { type ErrorData, getError, setError } from '@/util/fetch-errors.ts';
 
   const route = useRoute<'/admin/studies/[id]'>()
@@ -32,7 +32,6 @@
   const pageNumber = ref(1)
   const patchSize = ref(120)
   const perPage = 60
-  const pageCount = computed(() => Math.max(1, Math.ceil((answers.value?.total ?? 0) / perPage)))
 
   // the UI's own colors are not part of the progress response, so use fixed ones per direction
   const colors: Record<string, string> = { left: '#1e88e5', right: '#e53935', up: '#43a047', down: '#fb8c00' }
@@ -61,19 +60,53 @@
       .finally(() => { loadingAnswers.value = false })
   }
 
+  // images the selected reviewer swiped past without a stored answer
+  const view = ref<'answers' | 'skipped'>('answers')
+  const skipped = ref<UnansweredPage | null>(null)
+  const selectedReviewer = computed(() => progress.value?.reviewers.find(r => r.user === reviewer.value) ?? null)
+
+  function loadSkipped () {
+    if (!reviewer.value) return
+    loadingAnswers.value = true
+    client.GET('/v1/studies/{id}/unanswered/', {
+      params: {
+        path: { id: route.params.id },
+        query: { user: reviewer.value, scope: 'skipped', offset: (pageNumber.value - 1) * perPage, limit: perPage },
+      },
+    })
+      .then(result => {
+        if (!result.response.ok) {
+          setError(error.value, result.error, result.response)
+          return
+        }
+        skipped.value = result.data as UnansweredPage
+      })
+      .catch(err => console.log(err))
+      .finally(() => { loadingAnswers.value = false })
+  }
+
+  function reload () {
+    if (view.value === 'skipped' && reviewer.value) loadSkipped()
+    else loadAnswers()
+  }
+
   function showReviewer (user: string | null) {
     reviewer.value = reviewer.value === user ? null : user
   }
 
-  watch([reviewer, choice], () => {
+  watch(reviewer, () => { view.value = 'answers' })
+  watch([reviewer, choice, view], () => {
     // changing the filter while on page 3 would otherwise load a page that may not exist
-    if (pageNumber.value === 1) loadAnswers()
+    if (pageNumber.value === 1) reload()
     else pageNumber.value = 1
   })
-  watch(pageNumber, loadAnswers)
+  watch(pageNumber, reload)
+
+  const total = computed(() => (view.value === 'skipped' ? skipped.value?.total : answers.value?.total) ?? 0)
+  const pageCountShown = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
   function src (index: number | null | undefined): string {
-    return `/v1/datasets/${answers.value?.dataset}/${index}/`
+    return `/v1/datasets/${(view.value === 'skipped' ? skipped.value?.dataset : answers.value?.dataset)}/${index}/`
   }
 
   load()
@@ -133,7 +166,18 @@
             :disabled="!r.user"
             @click="showReviewer(r.user ?? null)"
           >
-            <v-list-item-title>{{ r.username }}</v-list-item-title>
+            <v-list-item-title>
+              {{ r.username }}
+              <v-chip
+                v-if="r.skipped > 0"
+                class="ml-2"
+                color="warning"
+                prepend-icon="mdi-alert"
+                size="x-small"
+                title="Swiped past without a stored answer: the swipe view counts these as done, the results do not have them"
+                variant="flat"
+              >{{ r.skipped }} skipped</v-chip>
+            </v-list-item-title>
             <v-list-item-subtitle>last activity: {{ formatTime(r.last_activity) }}</v-list-item-subtitle>
             <div class="d-flex flex-wrap ga-1 mt-1">
               <v-chip
@@ -182,8 +226,37 @@
           <span v-else class="text-caption text-medium-emphasis">all reviewers – click a reviewer above to narrow down</span>
         </v-card-title>
         <v-card-text>
+          <v-alert
+            v-if="selectedReviewer && selectedReviewer.skipped > 0"
+            class="mb-4"
+            density="compact"
+            type="warning"
+            variant="tonal"
+          >
+            {{ selectedReviewer.username }} swiped through {{ selectedReviewer.position }} of {{ progress.file_count }}
+            images, but {{ selectedReviewer.skipped }} of them have no stored answer.
+            <template #append>
+              <v-btn-toggle
+                v-model="view"
+                color="warning"
+                density="compact"
+                mandatory
+                variant="outlined"
+              >
+                <v-btn value="answers">Answered</v-btn>
+                <v-btn value="skipped">Skipped ({{ selectedReviewer.skipped }})</v-btn>
+              </v-btn-toggle>
+            </template>
+          </v-alert>
+
           <div class="d-flex flex-wrap align-center ga-4 mb-4">
-            <v-btn-toggle v-model="choice" color="primary" density="compact" variant="outlined">
+            <v-btn-toggle
+              v-if="view === 'answers'"
+              v-model="choice"
+              color="primary"
+              density="compact"
+              variant="outlined"
+            >
               <v-btn v-for="a in progress.answers" :key="a.choice" :value="a.choice">{{ a.label ?? a.choice }}</v-btn>
             </v-btn-toggle>
             <v-slider
@@ -197,12 +270,32 @@
               step="8"
               style="min-width: 220px"
             />
-            <span class="text-medium-emphasis">{{ answers?.total ?? 0 }} answers</span>
+            <span class="text-medium-emphasis">{{ total }} {{ view === 'skipped' ? 'skipped images' : 'answers' }}</span>
           </div>
 
           <v-progress-linear v-if="loadingAnswers" indeterminate />
 
-          <div class="d-flex flex-wrap ga-2">
+          <div v-if="view === 'skipped'" class="d-flex flex-wrap ga-2">
+            <v-card
+              v-for="i in skipped?.images ?? []"
+              :key="i.index"
+              :style="{ width: patchSize + 'px', borderColor: '#ffb300', borderWidth: '3px' }"
+              variant="outlined"
+            >
+              <v-img
+                aspect-ratio="1"
+                class="bg-grey-lighten-3"
+                cover
+                :src="src(i.dataset_index)"
+              />
+              <v-card-text class="pa-1 text-caption text-truncate" :title="i.file">
+                <v-icon color="warning" size="x-small">mdi-alert</v-icon>
+                #{{ i.index }}
+              </v-card-text>
+            </v-card>
+          </div>
+
+          <div v-else class="d-flex flex-wrap ga-2">
             <v-card
               v-for="a in answers?.answers ?? []"
               :key="`${a.user}-${a.index}`"
@@ -223,13 +316,13 @@
             </v-card>
           </div>
 
-          <p v-if="!loadingAnswers && answers && answers.answers.length === 0" class="text-medium-emphasis">No answers.</p>
+          <p v-if="view === 'answers' && !loadingAnswers && answers && answers.answers.length === 0" class="text-medium-emphasis">No answers.</p>
 
           <v-pagination
-            v-if="pageCount > 1"
+            v-if="pageCountShown > 1"
             v-model="pageNumber"
             class="mt-4"
-            :length="pageCount"
+            :length="pageCountShown"
             :total-visible="7"
           />
         </v-card-text>

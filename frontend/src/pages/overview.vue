@@ -62,7 +62,7 @@
         <v-list-item-title>{{ study.title }}</v-list-item-title>
         <v-list-item-subtitle>{{ formatDate(study.pub_date) }} - {{ formatDate(study.end_date) }}</v-list-item-subtitle>
 
-        <v-chip color="primary" size="x-small" variant="outlined">{{ study.index }} / {{ study.length }}</v-chip>
+        <v-chip color="primary" size="x-small" variant="outlined">{{ study.answered }} / {{ study.length }}</v-chip>
 
         <template #prepend>
           <v-btn

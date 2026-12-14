@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from app.models import ClassificationUser, Solution, User
+from app.models import ClassificationUser, Solution, Study, User
 from app.tests.test_manage import client_for, make_zip
 
 MEDIA = tempfile.mkdtemp()
@@ -196,3 +196,52 @@ class AdminUi(TestCase):
         self.assertEqual(self.api.get(url, {"user": "x"}).status_code, 400)
         self.assertEqual(self.api.get(url, {"limit": "x"}).status_code, 400)
         self.assertEqual(self.rapi.get(url).status_code, 403)
+
+    # --- images swiped past without a stored answer
+    def swiped_through_with_gaps(self):
+        """Three images; the reviewer's swiping reached the end (position 3), but index 1 has no answer."""
+        _, _, study = self.make_study()
+        for index in (0, 2):
+            ClassificationUser.objects.create(date=timezone.now(), user=self.reviewer, study_id=study["id"],
+                                              file=f"x{index}.png", choice="left", index=index)
+        return study["id"]
+
+    def test_progress_reports_skipped_images(self):
+        sid = self.swiped_through_with_gaps()
+        reviewer = next(r for r in self.api.get(f"/v1/studies/{sid}/progress/").json()["reviewers"] if r["username"] == "reviewer")
+        self.assertEqual((reviewer["classified"], reviewer["position"], reviewer["skipped"], reviewer["complete"]), (2, 3, 1, False))
+
+    def test_unanswered_images_of_a_reviewer(self):
+        sid = self.swiped_through_with_gaps()
+        url = f"/v1/studies/{sid}/unanswered/"
+        page = self.api.get(url, {"user": str(self.reviewer.id)}).json()
+        self.assertEqual((page["total"], page["position"]), (1, 3))
+        self.assertEqual([(i["index"], i["skipped"]) for i in page["images"]], [(1, True)])
+        # the file is the one the reviewer saw at that position (their own shuffle)
+        from app import util
+        seen = util.deterministic_shuffle(["a.png", "b.png", "c.png"], util.seed_from(self.reviewer, "-", sid))
+        self.assertEqual(page["images"][0]["file"], seen[1])
+
+        # a reviewer who has not started has nothing 'skipped', but everything unanswered
+        other = User.objects.create_user(username="other")
+        self.assertEqual(self.api.get(url, {"user": str(other.id)}).json()["total"], 0)
+        self.assertEqual(self.api.get(url, {"user": str(other.id), "scope": "all"}).json()["total"], 3)
+
+        self.assertEqual(self.api.get(url).status_code, 400)
+        self.assertEqual(self.api.get(url, {"user": str(self.reviewer.id), "scope": "x"}).status_code, 400)
+        self.assertEqual(self.rapi.get(url, {"user": str(self.reviewer.id)}).status_code, 403)
+
+    def test_reviewer_sees_answered_count_and_skipped_images(self):
+        sid = self.swiped_through_with_gaps()
+        # the study list only shows studies open to the user: make it one
+        group = Group.objects.create(name="experts")
+        self.reviewer.groups.add(group)
+        Study.objects.filter(pk=sid).update(group=group)
+        listed = next(s for s in self.rapi.get("/v1/studies/").json() if s["id"] == sid)
+        # swiping stopped at the end, but only two images have an answer
+        self.assertEqual((listed["index"], listed["answered"], listed["length"]), (3, 2, 3))
+
+        self.assertEqual(self.rapi.get(f"/v1/studies/{sid}/skipped/").json(), {"images": [1]})
+        # nothing to offer once it is answered
+        self.rapi.post("/v1/classify/", {"study": sid, "choice": "right", "index": 1}, format="json")
+        self.assertEqual(self.rapi.get(f"/v1/studies/{sid}/skipped/").json(), {"images": []})

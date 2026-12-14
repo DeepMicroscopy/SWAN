@@ -147,7 +147,8 @@ class AuthViewSet(viewsets.ViewSet):
         if not target.is_active:
             return Response({"detail": "The user is inactive."}, status=status.HTTP_400_BAD_REQUEST)
         if target.is_staff or target.is_superuser:
-            return Response({"detail": "Staff cannot be impersonated."}, status=status.HTTP_403_FORBIDDEN)
+            why = "staff" if target.is_staff else "a superuser"
+            return Response({"detail": f"{target.username} is {why} and cannot be impersonated."}, status=status.HTTP_403_FORBIDDEN)
 
         admin = request.user
         _login_as(request, target, impersonator=admin)

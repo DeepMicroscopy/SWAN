@@ -18,10 +18,10 @@ class UserAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "email", "password", "is_active", "is_staff", "groups", "group_names",
+            "id", "username", "email", "password", "is_active", "is_staff", "is_superuser", "groups", "group_names",
             "last_login", "date_joined", "classified", "last_activity",
         ]
-        read_only_fields = ["last_login", "date_joined"]
+        read_only_fields = ["last_login", "date_joined", "is_superuser"]
 
     @staticmethod
     def get_group_names(user: User) -> list[str]:

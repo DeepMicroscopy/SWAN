@@ -507,6 +507,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/studies/{id}/skipped/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description The images the requester swiped past without a stored answer (so the swipe view can offer them again). */
+    get: operations['v1_studies_skipped_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/studies/{id}/unanswered/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description The images a reviewer has no answer for, in the order they see them.
+         *
+         *     A reviewer who swiped through everything but has `skipped` images shows as finished in the swipe view, although
+         *     the export lacks those images. */
+    get: operations['v1_studies_unanswered_retrieve'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/studies/all/': {
     parameters: {
       query?: never;
@@ -797,6 +834,11 @@ export interface components {
              * @description Designates whether the user can log into this admin site.
              */
       is_staff?: boolean;
+      /**
+             * Superuser status
+             * @description Designates that this user has all permissions without explicitly assigning them.
+             */
+      readonly is_superuser?: boolean;
       groups?: number[];
       readonly group_names?: string[];
       /** Format: date-time */
@@ -827,6 +869,10 @@ export interface components {
       complete: boolean;
       /** Format: date-time */
       last_activity: string | null;
+      /** @description Where the reviewer's swiping stopped: the furthest image answered, plus one. This is what the swipe view shows as progress. */
+      position: number;
+      /** @description Images before `position` that have no answer (swiped past without being stored). They are not part of `classified`. */
+      skipped: number;
       /** @description How this reviewer's (latest) answers are distributed. */
       answers: components['schemas']['AnswerCount'][];
     };
@@ -880,6 +926,8 @@ export interface components {
       readonly educational: boolean;
       length: number;
       readonly index: number;
+      /** @description Images with a stored answer. `index` is only where the swiping stopped, so it can be larger. */
+      readonly answered: number;
       solution: components['schemas']['SolutionConfig'] | null;
       ui: components['schemas']['Ui'];
     };
@@ -961,6 +1009,8 @@ export interface components {
       readonly educational: boolean;
       length: number;
       readonly index: number;
+      /** @description Images with a stored answer. `index` is only where the swiping stopped, so it can be larger. */
+      readonly answered: number;
     };
     StudyProgress: {
       /** Format: uuid */
@@ -1039,6 +1089,28 @@ export interface components {
       up: components['schemas']['UiDirection'] | null;
       down: components['schemas']['UiDirection'] | null;
     };
+    UnansweredImage: {
+      /** @description Position in this reviewer's shuffled order of the study. */
+      index: number;
+      file: string;
+      /** @description Index in the dataset (for the dataset entry endpoint). */
+      dataset_index: number | null;
+      /** @description Before the reviewer's position: swiped past, but nothing stored. */
+      skipped: boolean;
+    };
+    UnansweredPage: {
+      /** Format: uuid */
+      study: string;
+      /** Format: uuid */
+      dataset: string;
+      /** Format: uuid */
+      user: string;
+      position: number;
+      total: number;
+      offset: number;
+      limit: number;
+      images: components['schemas']['UnansweredImage'][];
+    };
     UserAdmin: {
       /** Format: uuid */
       readonly id: string;
@@ -1060,6 +1132,11 @@ export interface components {
              * @description Designates whether the user can log into this admin site.
              */
       is_staff?: boolean;
+      /**
+             * Superuser status
+             * @description Designates that this user has all permissions without explicitly assigning them.
+             */
+      readonly is_superuser: boolean;
       groups?: number[];
       readonly group_names: string[];
       /** Format: date-time */
@@ -1882,6 +1959,59 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['StudyProgress'];
+        };
+      };
+    };
+  };
+  v1_studies_skipped_retrieve: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this study. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Postponed'];
+        };
+      };
+    };
+  };
+  v1_studies_unanswered_retrieve: {
+    parameters: {
+      query: {
+        /** @description Page size, at most 500. Default 100. */
+        limit?: number;
+        /** @description First image of the page. Default 0. */
+        offset?: number;
+        /** @description `skipped` (default): only images swiped past without a stored answer. `all`: every image without an answer. */
+        scope?: 'all' | 'skipped';
+        /** @description The reviewer. */
+        user: string;
+      };
+      header?: never;
+      path: {
+        /** @description A UUID string identifying this study. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnansweredPage'];
         };
       };
     };

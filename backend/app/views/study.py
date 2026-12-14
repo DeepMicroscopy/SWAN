@@ -14,7 +14,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 
 from app import util
-from app.models import Study, ClassificationAnonymous, ClassificationUser, Dataset, Ui, Solution
+from app.models import Study, ClassificationAnonymous, ClassificationUser, Dataset, Ui, Solution, User
 from app.views.export import get_queryset_users, get_queryset_anonymous
 from app.views.util import study_queryset_for_request, session_for_request
 from swan import settings
@@ -36,6 +36,21 @@ def get_index_for_request(request, study):
         return 0
     else:
         return result.index + 1
+
+
+def get_answered_for_request(request, study) -> set[int]:
+    """The indices of the images the requester has an answer for."""
+    if request.user.is_authenticated:
+        queryset = ClassificationUser.objects.filter(study=study, user=request.user)
+    else:
+        queryset = ClassificationAnonymous.objects.filter(study=study, session=session_for_request(request))
+    return set(queryset.values_list("index", flat=True))
+
+
+def skipped_indices(answered: set[int]) -> list[int]:
+    """Images before the furthest answered one that have no answer: they were swiped past without being stored."""
+    position = max(answered) + 1 if answered else 0
+    return [i for i in range(position) if i not in answered]
 
 
 def get_postponed_for_request(request, study, direction):
@@ -80,6 +95,7 @@ class StudyListSerializer(serializers.HyperlinkedModelSerializer):
     educational = serializers.SerializerMethodField()
     length = serializers.IntegerField(source="dataset.file_count")
     index = serializers.SerializerMethodField()
+    answered = serializers.SerializerMethodField(help_text="Images with a stored answer. `index` is only where the swiping stopped, so it can be larger.")
 
     @staticmethod
     def get_educational(study: Study) -> bool:
@@ -89,9 +105,12 @@ class StudyListSerializer(serializers.HyperlinkedModelSerializer):
         request = self.context.get("request")
         return get_index_for_request(request, study.id)
 
+    def get_answered(self, study: Study) -> int:
+        return len(get_answered_for_request(self.context.get("request"), study.id))
+
     class Meta:
         model = Study
-        fields = ["id", "title", "description", "image", "pub_date", "end_date", "educational", "length", "index"]
+        fields = ["id", "title", "description", "image", "pub_date", "end_date", "educational", "length", "index", "answered"]
 
 class StudySerializer(StudyListSerializer):
     solution = SolutionConfigSerializer(allow_null=True)
@@ -132,6 +151,8 @@ class ReviewerProgressSerializer(serializers.Serializer):
     classified = serializers.IntegerField()
     complete = serializers.BooleanField()
     last_activity = serializers.DateTimeField(allow_null=True)
+    position = serializers.IntegerField(help_text="Where the reviewer's swiping stopped: the furthest image answered, plus one. This is what the swipe view shows as progress.")
+    skipped = serializers.IntegerField(help_text="Images before `position` that have no answer (swiped past without being stored). They are not part of `classified`.")
     answers = AnswerCountSerializer(many=True, help_text="How this reviewer's (latest) answers are distributed.")
 
 
@@ -153,6 +174,24 @@ class StudyAnswerPageSerializer(serializers.Serializer):
     offset = serializers.IntegerField()
     limit = serializers.IntegerField()
     answers = StudyAnswerSerializer(many=True)
+
+
+class UnansweredImageSerializer(serializers.Serializer):
+    index = serializers.IntegerField(help_text="Position in this reviewer's shuffled order of the study.")
+    file = serializers.CharField()
+    dataset_index = serializers.IntegerField(allow_null=True, help_text="Index in the dataset (for the dataset entry endpoint).")
+    skipped = serializers.BooleanField(help_text="Before the reviewer's position: swiped past, but nothing stored.")
+
+
+class UnansweredPageSerializer(serializers.Serializer):
+    study = serializers.UUIDField()
+    dataset = serializers.UUIDField()
+    user = serializers.UUIDField()
+    position = serializers.IntegerField()
+    total = serializers.IntegerField()
+    offset = serializers.IntegerField()
+    limit = serializers.IntegerField()
+    images = UnansweredImageSerializer(many=True)
 
 
 MAX_PAGE = 500
@@ -180,19 +219,20 @@ def study_progress(study: Study) -> dict:
     rows = (
         ClassificationUser.objects.filter(study=study)
         .values("user", "user__username")
-        .annotate(classified=Count("index", distinct=True), last_activity=Max("date"))
+        .annotate(classified=Count("index", distinct=True), last_activity=Max("date"), top=Max("index"))
     )
     reviewers = {
         row["user"]: {
             "user": row["user"], "username": row["user__username"] or "(deleted user)",
             "classified": row["classified"], "last_activity": row["last_activity"],
+            "position": row["top"] + 1,
         }
         for row in rows
     }
     if study.group is not None:
         for member in study.group.user_set.all():
             reviewers.setdefault(member.id, {
-                "user": member.id, "username": member.username, "classified": 0, "last_activity": None,
+                "user": member.id, "username": member.username, "classified": 0, "last_activity": None, "position": 0,
             })
 
     labels = study.ui.labels or {}
@@ -207,6 +247,7 @@ def study_progress(study: Study) -> dict:
     for r in result:
         r["complete"] = file_count > 0 and r["classified"] >= file_count
         r["answers"] = per_reviewer.get(r["user"], [])
+        r["skipped"] = max(0, r["position"] - r["classified"])
 
     answers = [
         {
@@ -238,7 +279,7 @@ class StudyViewSet(viewsets.GenericViewSet):
     queryset = Study.objects.all()
 
     def get_permissions(self):
-        if self.action == "retrieve" or self.action == "entry" or self.action == "postponed":
+        if self.action in ("retrieve", "entry", "postponed", "skipped"):
             return [AllowAny()]
         elif self.action == "list":
             return [IsAuthenticated()]
@@ -317,6 +358,17 @@ class StudyViewSet(viewsets.GenericViewSet):
         serializer = PostponedSerializer({"images": get_postponed_for_request(request, pk, ui.postpone)})
         return Response(serializer.data)
 
+    @extend_schema(responses=PostponedSerializer)
+    @action(detail=True)
+    def skipped(self, request, pk=None):
+        """The images the requester swiped past without a stored answer (so the swipe view can offer them again)."""
+        if request.user.is_anonymous and not util.check_tag(pk, request.COOKIES.get("anonymous")):
+            return Response({"detail": "invalid authentication tag"}, status=status.HTTP_403_FORBIDDEN)
+
+        study = get_object_or_404(study_queryset_for_request(request), pk=pk)
+        serializer = PostponedSerializer({"images": skipped_indices(get_answered_for_request(request, study.id))})
+        return Response(serializer.data)
+
     @extend_schema(request=StudyCreateSerializer, responses=StudyCreateSerializer)
     def create(self, request):
         serializer = StudyCreateSerializer(data=request.data)
@@ -386,6 +438,50 @@ class StudyViewSet(viewsets.GenericViewSet):
         return Response(StudyAnswerPageSerializer({
             "study": study.id, "dataset": study.dataset_id, "total": rows.count(),
             "offset": offset, "limit": limit, "answers": page,
+        }).data)
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("user", OpenApiTypes.UUID, required=True, description="The reviewer."),
+            OpenApiParameter("scope", str, enum=["skipped", "all"], description="`skipped` (default): only images swiped past without a stored answer. `all`: every image without an answer."),
+            OpenApiParameter("offset", int, description="First image of the page. Default 0."),
+            OpenApiParameter("limit", int, description=f"Page size, at most {MAX_PAGE}. Default 100."),
+        ],
+        responses=UnansweredPageSerializer,
+    )
+    @action(detail=True, methods=["get"])
+    def unanswered(self, request, pk=None):
+        """The images a reviewer has no answer for, in the order they see them.
+
+        A reviewer who swiped through everything but has `skipped` images shows as finished in the swipe view, although
+        the export lacks those images."""
+        study = get_object_or_404(Study.objects.select_related("dataset"), pk=pk)
+        try:
+            offset = max(0, int(request.query_params.get("offset", 0)))
+            limit = min(MAX_PAGE, max(1, int(request.query_params.get("limit", 100))))
+            user_id = uuid.UUID(request.query_params.get("user", ""))
+        except ValueError:
+            return Response({"detail": "user must be a UUID, offset and limit integers"}, status=status.HTTP_400_BAD_REQUEST)
+        scope = request.query_params.get("scope", "skipped")
+        if scope not in ("skipped", "all"):
+            return Response({"detail": "scope must be skipped or all"}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = get_object_or_404(User.objects.all(), pk=user_id)
+        answered = set(ClassificationUser.objects.filter(study=study, user=user).values_list("index", flat=True))
+        position = max(answered) + 1 if answered else 0
+
+        file_count = study.dataset.file_count or 0
+        missing = [i for i in range(position if scope == "skipped" else file_count) if i not in answered]
+
+        files = util.deterministic_shuffle(study.dataset.file_list or [], util.seed_from(user, "-", str(study.id)))
+        position_in_dataset = {name: i for i, name in enumerate(study.dataset.file_list or [])}
+        page = [
+            {"index": i, "file": files[i], "dataset_index": position_in_dataset.get(files[i]), "skipped": i < position}
+            for i in missing[offset:offset + limit]
+        ]
+        return Response(UnansweredPageSerializer({
+            "study": study.id, "dataset": study.dataset_id, "user": user.id, "position": position,
+            "total": len(missing), "offset": offset, "limit": limit, "images": page,
         }).data)
 
     @extend_schema(request=None, responses=StudyProgressSerializer)

@@ -154,6 +154,7 @@
       </template>
       <template #item.is_staff="{ item }">
         <v-chip v-if="item.is_staff" color="primary" size="small" variant="tonal">staff</v-chip>
+        <v-chip v-else-if="item.is_superuser" color="primary" size="small" variant="tonal">superuser</v-chip>
         <span v-else class="text-medium-emphasis">reviewer</span>
       </template>
       <template #item.is_active="{ item }">
@@ -164,7 +165,7 @@
       <template #item.last_activity="{ item }">{{ formatTime(item.last_activity) }}</template>
       <template #item.actions="{ item }">
         <v-btn
-          v-if="item.is_active && !item.is_staff"
+          v-if="item.is_active && !item.is_staff && !item.is_superuser"
           icon="mdi-account-eye"
           size="small"
           title="View the app as this user (read-only)"
