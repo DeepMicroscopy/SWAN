@@ -92,6 +92,17 @@
       .finally(() => { saving.value = false })
   }
 
+  function impersonate (u: UserAdmin) {
+    client.POST('/v1/auth/impersonate/', { body: { user: u.id } })
+      .then(result => {
+        if (!result.response.ok) return fail(result, 'Could not view as this user')
+        // the session (and its CSRF token) changed: reload so the whole app starts as that user
+        window.location.hash = '#/overview'
+        window.location.reload()
+      })
+      .catch(err => console.log(err))
+  }
+
   function toggleActive (u: UserAdmin) {
     client.PATCH('/v1/users/{id}/', { params: { path: { id: u.id } }, body: { is_active: !u.is_active } as never })
       .then(result => {
@@ -152,6 +163,14 @@
       </template>
       <template #item.last_activity="{ item }">{{ formatTime(item.last_activity) }}</template>
       <template #item.actions="{ item }">
+        <v-btn
+          v-if="item.is_active && !item.is_staff"
+          icon="mdi-account-eye"
+          size="small"
+          title="View the app as this user (read-only)"
+          variant="text"
+          @click="impersonate(item)"
+        />
         <v-btn icon="mdi-pencil" size="small" variant="text" @click="edit(item)" />
         <v-btn
           :icon="item.is_active ? 'mdi-account-off' : 'mdi-account-check'"

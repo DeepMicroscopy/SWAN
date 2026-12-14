@@ -12,6 +12,7 @@ declare module 'vue' {
     FetchError: typeof import('./components/FetchError.vue')['default']
     HandSwipingAnimation: typeof import('./components/HandSwipingAnimation.vue')['default']
     ImageSwiper: typeof import('./components/ImageSwiper.vue')['default']
+    ImpersonationBanner: typeof import('./components/ImpersonationBanner.vue')['default']
     IntroOverlay: typeof import('./components/IntroOverlay.vue')['default']
     PastDecision: typeof import('./components/PastDecision.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

@@ -150,6 +150,85 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /v1/auth/impersonate/:
+    post:
+      operationId: v1_auth_impersonate_create
+      description: |-
+        Look at the app as another user (staff only).
+
+        Only active users who are not staff can be impersonated, so this never gives more access than the staff user
+        already has. The session is read-only while it lasts - nothing is classified or changed in the user's name.
+        End it with `impersonate/stop/`.
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Impersonate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Impersonate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Impersonate'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /v1/auth/impersonate/stop/:
+    post:
+      operationId: v1_auth_impersonate_stop_create
+      description: Go back to the staff user's own session.
+      tags:
+      - Auth
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /v1/auth/info/:
     get:
       operationId: v1_auth_info_retrieve
@@ -1552,6 +1631,15 @@ components:
       required:
       - id
       - username
+    Impersonate:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          description: An active user who is not staff.
+      required:
+      - user
     InfoRequest:
       type: object
       properties:
@@ -1775,8 +1863,15 @@ components:
           type: string
         staff:
           type: boolean
+        impersonator:
+          type: string
+          nullable: true
+          description: Username of the staff user who is looking at the app as this
+            user, otherwise null. While set, everything except stopping and logging
+            out is read-only.
       required:
       - authenticated
+      - impersonator
       - staff
       - username
     Study:

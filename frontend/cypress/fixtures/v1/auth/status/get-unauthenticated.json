@@ -1,5 +1,6 @@
 {
   "authenticated": false,
   "username": null,
-  "staff": false
+  "staff": false,
+  "impersonator": null
 }

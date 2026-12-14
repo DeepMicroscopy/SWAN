@@ -24,6 +24,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/auth/impersonate/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Look at the app as another user (staff only).
+         *
+         *     Only active users who are not staff can be impersonated, so this never gives more access than the staff user
+         *     already has. The session is read-only while it lasts - nothing is classified or changed in the user's name.
+         *     End it with `impersonate/stop/`. */
+    post: operations['v1_auth_impersonate_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/auth/impersonate/stop/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Go back to the staff user's own session. */
+    post: operations['v1_auth_impersonate_stop_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/auth/info/': {
     parameters: {
       query?: never;
@@ -694,6 +732,13 @@ export interface components {
       /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
       username: string;
     };
+    Impersonate: {
+      /**
+             * Format: uuid
+             * @description An active user who is not staff.
+             */
+      user: string;
+    };
     InfoRequest: {
       intro_general?: number;
       intro_swiping?: number;
@@ -805,6 +850,8 @@ export interface components {
       authenticated: boolean;
       username: string;
       staff: boolean;
+      /** @description Username of the staff user who is looking at the app as this user, otherwise null. While set, everything except stopping and logging out is read-only. */
+      impersonator: string | null;
     };
     Study: {
       /** Format: uuid */
@@ -1062,6 +1109,90 @@ export interface operations {
           'application/json': {
             [key: string]: unknown;
           };
+        };
+      };
+    };
+  };
+  v1_auth_impersonate_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Impersonate'];
+        'application/x-www-form-urlencoded': components['schemas']['Impersonate'];
+        'multipart/form-data': components['schemas']['Impersonate'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Detail'];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  v1_auth_impersonate_stop_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Detail'];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };

@@ -1,5 +1,6 @@
 <template>
   <v-app class="rounded rounded-md">
+    <ImpersonationBanner />
     <router-view />
   </v-app>
 </template>
